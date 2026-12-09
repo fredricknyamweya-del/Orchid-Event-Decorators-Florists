@@ -147,7 +147,3 @@ See `docs/DEPLOYMENT.md` for details.
 - `docs/API.md`: endpoints and request and response shapes
 - `docs/DATABASE.md`: tables and relationships
 - `docs/DEPLOYMENT.md`: hosting and release steps
-
-## License
-
-All rights reserved. Add a license here if the project is shared publicly.
