@@ -71,4 +71,14 @@ describe("ThemeContext", () => {
     expect(screen.getByRole("button").textContent).toBe("light");
     expect(document.documentElement.dataset.theme).toBe("light");
   });
+
+  it("applies the selected theme to the document root", () => {
+    mockSystemTheme(false);
+    renderThemeControls();
+
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem("orchid-theme")).toBe("dark");
+  });
 });

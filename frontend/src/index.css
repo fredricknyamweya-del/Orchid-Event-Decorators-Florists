@@ -14,7 +14,7 @@
 
   --bg: #f6f0e7;
   --surface: #efe5d9;
-  --surface-2: #fbf8f3;
+  --surface-2: #fff;
   --ink: #291a1c;
   --ink-muted: #6d484d;
   --line: #cdbfb2;
@@ -266,6 +266,7 @@ a {
 .nav-link:focus-visible,
 .footer-link:focus-visible,
 .cart-link:focus-visible,
+.theme-toggle:focus-visible,
 .menu-toggle:focus-visible,
 .mobile-whatsapp-link:focus-visible {
   outline: 2px solid var(--rose);
@@ -284,6 +285,23 @@ a {
   color: inherit;
   cursor: pointer;
   padding: 0;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.theme-toggle:hover {
+  color: var(--rose);
 }
 
 .cart-count {
