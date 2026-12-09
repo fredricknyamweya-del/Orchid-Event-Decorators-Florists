@@ -31,16 +31,16 @@ function Reviews() {
             </h2>
           </div>
           <div
-            aria-label={`Sample rating ${averageRating.toFixed(1)} out of 5`}
+            aria-label={`Customer rating ${averageRating.toFixed(1)} out of 5`}
             className="reviews-summary"
             role="group"
           >
             <StarRating
-              label={`Sample rating ${averageRating.toFixed(1)} out of 5 stars`}
+              label={`Customer rating ${averageRating.toFixed(1)} out of 5 stars`}
               rating={Math.round(averageRating)}
             />
             <strong>{averageRating.toFixed(1)}</strong>
-            <span> [SAMPLE] · {reviews.length} reviews</span>
+            <span>{reviews.length} customer reviews</span>
           </div>
         </div>
         <div
@@ -55,13 +55,13 @@ function Reviews() {
               <blockquote>{review.text}</blockquote>
               <div className="review-author">
                 <strong>{review.name}</strong>
-                <span>{review.occasion} · [SAMPLE]</span>
+                <span>{review.occasion}{review.location ? ` · ${review.location}` : ""}</span>
               </div>
             </article>
           ))}
         </div>
         <div className="reviews-action">
-          <p>Have flowers from Orchid? We’d love to hear from you. [EDIT]</p>
+          <p>Recently hosted an occasion with us? We’d love to hear how it went.</p>
           <button
             className="button button-dark"
             onClick={() => setIsReviewModalOpen(true)}

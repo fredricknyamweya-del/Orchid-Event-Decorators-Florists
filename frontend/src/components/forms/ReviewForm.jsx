@@ -91,8 +91,8 @@ function ReviewForm({ onClose }) {
         />
         {errors.review && <span className="field-error" id="review-text-error">{errors.review}</span>}
       </div>
-      <p className="review-sample-notice">
-        [SAMPLE] Reviews are currently sent to Orchid via WhatsApp for moderation.
+      <p className="review-follow-up-note">
+        Reviews are sent directly to Orchid via WhatsApp for a personal follow-up.
       </p>
       {submitError && <p className="form-submit-error" role="alert">{submitError}</p>}
       <button className="button button-dark w-full" type="submit">

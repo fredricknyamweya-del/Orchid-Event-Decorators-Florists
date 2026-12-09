@@ -1383,7 +1383,7 @@ a {
   outline-offset: 2px;
 }
 
-.review-sample-notice {
+.review-follow-up-note {
   margin: 0;
   color: var(--wine-muted);
   font-size: 0.7rem;
@@ -1619,8 +1619,8 @@ a {
   resize: vertical;
 }
 
-.delivery-area-edit,
-.cart-delivery-edit {
+.delivery-area-note,
+.cart-delivery-note {
   margin: 0;
   color: var(--wine-muted);
   font-size: 0.65rem;
@@ -1661,7 +1661,7 @@ a {
 }
 
 .cart-config-note,
-.cart-delivery-edit {
+.cart-delivery-note {
   margin: 0.6rem 0 0;
   color: var(--wine-muted);
   font-size: 0.65rem;

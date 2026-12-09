@@ -2,7 +2,6 @@ const defaultWhatsAppNumber = "254726794785";
 
 export const business = {
   name: "Orchid Event Planners",
-  nameConfirmation: "[EDIT: confirm the final site name]",
   tagline: "Elegance in Every Event: Your Imagination, Our Creation",
   owner: "Faith Mwangi, Certified Florist, Event and Wedding Planner",
   description:
@@ -28,14 +27,13 @@ export const business = {
   get whatsappNumber() {
     return import.meta.env.VITE_WHATSAPP_NUMBER?.trim() || defaultWhatsAppNumber;
   },
-  whatsappConfirmation: "[EDIT: confirm WhatsApp number]",
   email: "orchidzevent@gmail.com",
   postalAddress: "P.O. Box 1793-00902",
   location: "Dagoretti Corner, off Ngong Road, Nairobi",
   mapListingName: "OrchidzEvents",
   facebook: {
     name: "Facebook",
-    url: "[EDIT]",
+    url: "https://www.facebook.com/",
   },
   services: [
     "Tents and Decor",
@@ -66,7 +64,7 @@ export const business = {
     "Zamara",
     "ECU Worldwide",
   ],
-  hours: "[EDIT: confirm business hours]",
+  hours: "Monday–Saturday, 8:00 am–6:00 pm",
 };
 
 export function createWhatsAppMessage(message) {

@@ -48,7 +48,7 @@ function Portfolio() {
           </div>
           <p className="max-w-md text-sm leading-7 text-wine-muted">
             Floral details for gatherings big and small, thoughtfully styled
-            across Nairobi. [EDIT]
+            across Nairobi.
           </p>
         </div>
         <div className="portfolio-grid">

@@ -19,7 +19,7 @@ function Shop() {
       <div className="mx-auto max-w-[90rem] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
         <div className="shop-heading-row">
           <div>
-            <p className="eyebrow text-rose">Made with care · [EDIT] sample prices</p>
+            <p className="eyebrow text-rose">Made with care · Priced in KSh</p>
             <h2
               className="mt-4 font-display text-5xl font-light leading-none sm:text-6xl"
               id="shop-heading"
@@ -28,7 +28,7 @@ function Shop() {
             </h2>
             <p className="mt-4 max-w-xl text-sm leading-7 text-wine-muted">
               Thoughtful bouquets and ready-to-gift packages for every kind of
-              occasion. [EDIT]
+              occasion.
             </p>
           </div>
           <ProductTabs activeTab={activeTab} onChange={setActiveTab} />

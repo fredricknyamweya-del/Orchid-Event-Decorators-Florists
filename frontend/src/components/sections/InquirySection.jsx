@@ -20,7 +20,7 @@ function InquirySection() {
           </h2>
           <p className="mt-5 max-w-lg text-sm leading-7 text-[#f6f0e7]/75">
             Share a few details and we’ll help you bring your flowers and event
-            styling together. [EDIT]
+            styling together.
           </p>
         </div>
         <InquiryForm />

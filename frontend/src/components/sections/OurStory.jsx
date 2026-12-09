@@ -35,15 +35,15 @@ function OurStory() {
           </h2>
           <p>
             Orchid began with a love for flowers and the way they make ordinary
-            moments feel extraordinary. [EDIT]
+            moments feel extraordinary.
           </p>
           <p>
             We bring together fresh seasonal blooms, thoughtful details, and
-            considered styling for the occasions you want to remember. [EDIT]
+            considered styling for the occasions you want to remember.
           </p>
           <p>
             Every arrangement is made by hand in Nairobi, with care from the
-            first stem to the final delivery. [EDIT]
+            first stem to the final delivery.
           </p>
           <div aria-label="Our values" className="story-values">
             <div>

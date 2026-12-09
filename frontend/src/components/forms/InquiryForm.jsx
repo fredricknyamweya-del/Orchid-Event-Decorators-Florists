@@ -231,11 +231,11 @@ function InquiryForm() {
                 onChange={handleChange}
                 value={form.budget}
               >
-                <option value="">Select a range [EDIT]</option>
-                <option value="Under KSh 10,000">Under KSh 10,000 [EDIT]</option>
-                <option value="KSh 10,000–30,000">KSh 10,000–30,000 [EDIT]</option>
-                <option value="KSh 30,000–60,000">KSh 30,000–60,000 [EDIT]</option>
-                <option value="Over KSh 60,000">Over KSh 60,000 [EDIT]</option>
+                <option value="">Select a range</option>
+                <option value="Under KSh 10,000">Under KSh 10,000</option>
+                <option value="KSh 10,000–30,000">KSh 10,000–30,000</option>
+                <option value="KSh 30,000–60,000">KSh 30,000–60,000</option>
+                <option value="Over KSh 60,000">Over KSh 60,000</option>
               </select>
             </div>
           </div>

@@ -7,7 +7,7 @@ function Logo() {
       className="inline-flex flex-col items-center text-wine-brown no-underline"
       href="#home"
     >
-      <span className="font-display text-5xl font-medium leading-none tracking-wide">
+      <span className="font-display text-2xl font-medium leading-none tracking-wide sm:text-3xl lg:text-4xl">
         {business.name}
       </span>
     </a>

@@ -177,7 +177,7 @@ function CartDrawer() {
                   Set VITE_WHATSAPP_NUMBER in frontend/.env to enable ordering.
                 </p>
               )}
-              <p className="cart-delivery-edit">[EDIT] Delivery fees are confirmed via WhatsApp.</p>
+              <p className="cart-delivery-note">Delivery fees are confirmed via WhatsApp.</p>
             </footer>
           </>
         )}

@@ -25,7 +25,7 @@ function DeliverySelect({ value, onChange }) {
           </option>
         ))}
       </select>
-      <p className="delivery-area-edit">[EDIT] Confirm service areas and fees.</p>
+      <p className="delivery-area-note">Delivery fees are confirmed with you on WhatsApp.</p>
     </div>
   );
 }

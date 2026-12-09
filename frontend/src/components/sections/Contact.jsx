@@ -57,7 +57,6 @@ function Contact() {
                 Tap to WhatsApp
               </a>
             </div>
-            <p className="contact-config-note">{business.whatsappConfirmation}</p>
             {!business.whatsappNumber && (
               <p className="contact-config-note">
                 Set VITE_WHATSAPP_NUMBER in frontend/.env to enable direct WhatsApp contact.
