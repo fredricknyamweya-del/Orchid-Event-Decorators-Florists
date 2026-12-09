@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Manrope", sans-serif;
+  color: #2b181b;
+  background: #f6f0e7;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --cream: #f6f0e7;
+  --cream-deep: #efe5d9;
+  --wine-brown: #2b181b;
+  --wine-dark: #201316;
+  --wine-soft: #2e1c1f;
+  --button-wine: #392126;
+  --rose: #8b5660;
+  --rose-soft: #915f67;
+  --border: #cdbfb2;
+  --whatsapp: #2a6a4f;
+  --wine-muted: #705c5e;
+}
+
+@theme {
+  --color-cream: var(--cream);
+  --color-cream-deep: var(--cream-deep);
+  --color-wine-brown: var(--wine-brown);
+  --color-wine-dark: var(--wine-dark);
+  --color-wine-soft: var(--wine-soft);
+  --color-button-wine: var(--button-wine);
+  --color-rose: var(--rose);
+  --color-rose-soft: var(--rose-soft);
+  --color-border: var(--border);
+  --color-whatsapp: var(--whatsapp);
+  --color-wine-muted: var(--wine-muted);
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Manrope", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 0;
+  padding: 0.75rem 1.25rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 3px;
+}
+
+.button-light {
+  border-color: var(--cream);
+  background: var(--cream);
+  color: var(--wine-brown);
+}
+
+.button-light:hover {
+  border-color: var(--cream-deep);
+  background: var(--cream-deep);
+}
+
+.button-ghost {
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+}
+
+.button-ghost:hover {
+  border-color: var(--rose);
+  color: var(--rose);
+}
+
+.button-dark {
+  border-color: var(--button-wine);
+  background: var(--button-wine);
+  color: var(--cream);
+}
+
+.button-dark:hover {
+  border-color: var(--wine-dark);
+  background: var(--wine-dark);
+}
+
+.button-whatsapp {
+  border-color: var(--whatsapp);
+  background: var(--whatsapp);
+  color: #fff;
+}
+
+.button-whatsapp:hover {
+  border-color: #20563f;
+  background: #20563f;
+}
