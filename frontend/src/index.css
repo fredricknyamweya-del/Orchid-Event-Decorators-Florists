@@ -47,6 +47,10 @@ html {
   scroll-behavior: smooth;
 }
 
+section[id] {
+  scroll-margin-top: 6rem;
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;
@@ -134,4 +138,215 @@ a {
 .button-whatsapp:hover {
   border-color: #20563f;
   background: #20563f;
+}
+
+.site-header-transparent {
+  border-bottom: 1px solid rgb(205 191 178 / 45%);
+  background: rgb(246 240 231 / 92%);
+  color: var(--wine-brown);
+  backdrop-filter: blur(12px);
+}
+
+.site-header-scrolled {
+  border-bottom: 1px solid var(--border);
+  background: var(--cream);
+  color: var(--wine-brown);
+  box-shadow: 0 8px 24px rgb(43 24 27 / 7%);
+}
+
+.nav-link,
+.footer-link {
+  position: relative;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: inherit;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.nav-link::after {
+  position: absolute;
+  right: 0;
+  bottom: 0.5rem;
+  left: 0;
+  height: 1px;
+  background: var(--rose);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 160ms ease;
+}
+
+.nav-link:hover::after,
+.nav-link-active::after {
+  transform: scaleX(1);
+}
+
+.nav-link-active {
+  color: var(--rose);
+}
+
+.nav-link:focus-visible,
+.footer-link:focus-visible,
+.cart-link:focus-visible,
+.menu-toggle:focus-visible,
+.mobile-whatsapp-link:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 3px;
+}
+
+.cart-link {
+  position: relative;
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+
+.cart-count {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--rose);
+  color: white;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.menu-toggle {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.menu-toggle span {
+  width: 21px;
+  height: 1px;
+  background: currentColor;
+}
+
+.mobile-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--cream);
+  padding: 0 1.25rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-0.5rem);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    padding 160ms ease;
+  visibility: hidden;
+}
+
+.mobile-menu-open {
+  padding: 1rem 1.25rem 1.5rem;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.mobile-menu-link {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  color: var(--wine-brown);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.mobile-menu-link:focus-visible,
+.mobile-menu .button:focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+.sticky-mobile-bar {
+  position: fixed;
+  z-index: 30;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-top: 1px solid var(--border);
+  background: rgb(246 240 231 / 96%);
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  backdrop-filter: blur(12px);
+}
+
+.mobile-whatsapp-link {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  background: var(--whatsapp);
+  color: white;
+}
+
+.site-footer {
+  margin-bottom: 4.5rem;
+  background: var(--wine-dark);
+  color: var(--cream);
+}
+
+.site-footer .inline-flex {
+  color: var(--cream);
+}
+
+.footer-link {
+  color: var(--cream);
+}
+
+.layout-placeholder {
+  min-height: 65svh;
+}
+
+@media (min-width: 1024px) {
+  .site-footer {
+    margin-bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
 }

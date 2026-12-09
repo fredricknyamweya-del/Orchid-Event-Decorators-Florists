@@ -1,19 +1,37 @@
 import Logo from "./components/layout/Logo.jsx";
+import AnnouncementBar from "./components/layout/AnnouncementBar.jsx";
+import Header from "./components/layout/Header.jsx";
+import StickyMobileBar from "./components/layout/StickyMobileBar.jsx";
+import Footer from "./components/layout/Footer.jsx";
+import { useActiveSection } from "./hooks/useActiveSection.js";
 
 function App() {
+  const activeSection = useActiveSection([
+    "home",
+    "shop",
+    "story",
+    "inquiry",
+    "contact",
+  ]);
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-cream px-6 py-16 text-wine-brown">
-      <div className="flex max-w-xl flex-col items-center text-center">
-        <p className="eyebrow mb-8 text-rose">Nairobi · Kenya</p>
-        <Logo />
-        <h1 className="mt-8 font-display text-5xl font-light leading-[0.98] sm:text-6xl">
-          Flowers for the moments that matter.
-        </h1>
-        <p className="mt-6 max-w-sm text-sm leading-7 text-wine-muted">
-          Floristry and event styling, thoughtfully made in Nairobi. [EDIT]
-        </p>
-      </div>
-    </main>
+    <div className="min-h-screen bg-cream text-wine-brown">
+      <AnnouncementBar />
+      <Header activeSection={activeSection} />
+      <main>
+        <section aria-label="Home" className="layout-placeholder" id="home" />
+        <section aria-label="Shop" className="layout-placeholder" id="shop" />
+        <section aria-label="Our Story" className="layout-placeholder" id="story" />
+        <section aria-label="Inquiry" className="layout-placeholder" id="inquiry" />
+        <section aria-label="Contact" className="layout-placeholder" id="contact">
+          <div className="flex min-h-[65svh] items-center justify-center px-6">
+            <Logo />
+          </div>
+        </section>
+      </main>
+      <Footer />
+      <StickyMobileBar />
+    </div>
   );
 }
 
