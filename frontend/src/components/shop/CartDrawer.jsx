@@ -146,7 +146,7 @@ function CartDrawer() {
                   rel="noopener noreferrer"
                   target="_blank"
                 >
-                  Order via WhatsApp
+                  Send Order List via WhatsApp
                 </a>
               ) : (
                 <button
@@ -154,7 +154,7 @@ function CartDrawer() {
                   disabled
                   type="button"
                 >
-                  Order via WhatsApp
+                  Send Order List via WhatsApp
                 </button>
               )}
               {!whatsappNumber && (

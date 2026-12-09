@@ -60,7 +60,7 @@ describe("CartDrawer WhatsApp checkout", () => {
     });
 
     const checkoutLink = screen.getByRole("link", {
-      name: "Order via WhatsApp",
+      name: "Send Order List via WhatsApp",
     });
     const checkoutUrl = new URL(checkoutLink.href);
 
