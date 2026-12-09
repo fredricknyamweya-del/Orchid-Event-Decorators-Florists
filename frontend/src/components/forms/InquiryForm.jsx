@@ -13,6 +13,20 @@ const initialForm = {
   details: "",
 };
 
+function getNairobiToday() {
+  const dateParts = new Intl.DateTimeFormat("en-CA", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+  }).formatToParts(new Date());
+  const partsByType = Object.fromEntries(
+    dateParts.map(({ type, value }) => [type, value]),
+  );
+
+  return `${partsByType.year}-${partsByType.month}-${partsByType.day}`;
+}
+
 const formFields = [
   { name: "name", label: "Your name", type: "text", required: true },
   {
@@ -68,7 +82,7 @@ function validateForm(form) {
   if (!form.occasion) errors.occasion = "Choose an occasion.";
   if (!form.dateNeeded) {
     errors.dateNeeded = "Choose the date you need the flowers.";
-  } else if (form.dateNeeded < new Date().toISOString().slice(0, 10)) {
+  } else if (form.dateNeeded < getNairobiToday()) {
     errors.dateNeeded = "Choose today or a future date.";
   }
 
@@ -169,6 +183,7 @@ function InquiryForm() {
                   }
                   aria-invalid={Boolean(errors[field.name])}
                   id={`inquiry-${field.name}`}
+                  min={field.name === "dateNeeded" ? getNairobiToday() : undefined}
                   name={field.name}
                   onChange={handleChange}
                   placeholder={field.placeholder}
