@@ -64,6 +64,7 @@ describe("CartDrawer WhatsApp checkout", () => {
     });
     const checkoutUrl = new URL(checkoutLink.href);
 
+    expect(checkoutLink.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     expect(checkoutUrl.origin + checkoutUrl.pathname).toBe(
       "https://wa.me/254726794785",
     );
