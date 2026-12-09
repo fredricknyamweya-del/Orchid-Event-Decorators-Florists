@@ -8,7 +8,7 @@ export default function Hero() {
     >
       <img
         src="/images/hero/hero-flowers.jpg"
-        alt="Sunlit orange flower garden"
+        alt="Elegant bouquet of deep maroon roses"
         loading="eager"
         fetchPriority="high"
         className="hero-background-image absolute inset-0 size-full object-cover object-[68%_center]"
