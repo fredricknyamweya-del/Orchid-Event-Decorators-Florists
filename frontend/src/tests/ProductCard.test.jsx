@@ -29,7 +29,7 @@ describe("ProductCard", () => {
       screen.getByRole("img", { name: `${product.name} floral arrangement` }),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Shop Now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add to Cart" }));
     expect(onAddToCart).toHaveBeenCalledOnce();
     expect(onAddToCart).toHaveBeenCalledWith(product);
     expect(

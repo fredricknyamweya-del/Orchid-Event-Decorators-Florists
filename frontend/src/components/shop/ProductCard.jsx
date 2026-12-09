@@ -60,7 +60,7 @@ function ProductCard({ product, onAddToCart }) {
             onClick={handleAddToCart}
             type="button"
           >
-            Shop Now
+            Add to Cart
           </button>
           <a
             aria-label={
