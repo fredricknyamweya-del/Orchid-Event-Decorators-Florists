@@ -8,7 +8,6 @@ function Shop() {
   const [activeTab, setActiveTab] = useState("bouquets");
   const { addItem, openCart } = useCart();
   const products = activeTab === "bouquets" ? bouquets : giftPackages;
-  const panelId = `products-panel-${activeTab}`;
 
   const handleAddToCart = (product) => {
     addItem(product);
@@ -37,7 +36,7 @@ function Shop() {
         <div
           aria-labelledby={`products-tab-${activeTab}`}
           className="product-grid"
-          id={panelId}
+          id="products-panel"
           role="tabpanel"
           tabIndex={0}
         >

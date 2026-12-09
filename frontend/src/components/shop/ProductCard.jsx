@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatCurrency } from "../../utils/currency.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 
@@ -11,10 +11,16 @@ function ProductCard({ product, onAddToCart }) {
     ? buildWhatsAppUrl(whatsappMessage)
     : "#shop";
 
+  useEffect(() => {
+    if (!wasAdded) return undefined;
+
+    const timeoutId = window.setTimeout(() => setWasAdded(false), 2500);
+    return () => window.clearTimeout(timeoutId);
+  }, [wasAdded]);
+
   const handleAddToCart = () => {
     onAddToCart(product);
     setWasAdded(true);
-    window.setTimeout(() => setWasAdded(false), 2500);
   };
 
   return (

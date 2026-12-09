@@ -37,7 +37,7 @@ function ProductTabs({ activeTab, onChange }) {
     >
       {tabs.map(({ id, label }) => (
         <button
-          aria-controls={`products-panel-${id}`}
+          aria-controls="products-panel"
           aria-selected={activeTab === id}
           className={`product-tab ${activeTab === id ? "product-tab-active" : ""}`}
           id={`products-tab-${id}`}

@@ -66,6 +66,7 @@ function ReviewForm({ onClose }) {
         </span>
         <StarRating
           interactive
+          describedBy={errors.rating ? "review-rating-error" : undefined}
           label="Choose a rating"
           onChange={handleRatingChange}
           rating={rating}

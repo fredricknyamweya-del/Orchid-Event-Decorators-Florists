@@ -1,10 +1,17 @@
-function StarRating({ rating, label, onChange, interactive = false }) {
+function StarRating({
+  rating,
+  label,
+  describedBy,
+  onChange,
+  interactive = false,
+}) {
   const stars = [1, 2, 3, 4, 5];
 
   if (interactive) {
     return (
       <div
         aria-label={label ?? "Choose a rating"}
+        aria-describedby={describedBy}
         className="star-rating-input"
         role="group"
       >

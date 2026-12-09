@@ -141,10 +141,10 @@ a {
 }
 
 .site-header-transparent {
-  border-bottom: 1px solid rgb(205 191 178 / 45%);
-  background: rgb(246 240 231 / 92%);
-  color: var(--wine-brown);
-  backdrop-filter: blur(12px);
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--cream);
+  backdrop-filter: none;
 }
 
 .site-header-scrolled {
@@ -152,6 +152,19 @@ a {
   background: var(--cream);
   color: var(--wine-brown);
   box-shadow: 0 8px 24px rgb(43 24 27 / 7%);
+}
+
+.site-header {
+  margin-bottom: -4.75rem;
+}
+
+.site-header-transparent .inline-flex,
+.site-header-scrolled .inline-flex {
+  color: inherit;
+}
+
+.site-header-transparent .nav-link-active {
+  color: var(--cream-deep);
 }
 
 .nav-link,
@@ -264,6 +277,10 @@ a {
     transform 160ms ease,
     padding 160ms ease;
   visibility: hidden;
+}
+
+.site-header-transparent .mobile-menu {
+  color: var(--wine-brown);
 }
 
 .mobile-menu-open {

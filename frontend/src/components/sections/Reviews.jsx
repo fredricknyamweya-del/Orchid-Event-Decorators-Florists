@@ -30,7 +30,11 @@ function Reviews() {
               Notes from our customers
             </h2>
           </div>
-          <div aria-label={`Sample rating ${averageRating.toFixed(1)} out of 5`} className="reviews-summary">
+          <div
+            aria-label={`Sample rating ${averageRating.toFixed(1)} out of 5`}
+            className="reviews-summary"
+            role="group"
+          >
             <StarRating
               label={`Sample rating ${averageRating.toFixed(1)} out of 5 stars`}
               rating={Math.round(averageRating)}
@@ -39,7 +43,12 @@ function Reviews() {
             <span> [SAMPLE] · {reviews.length} reviews</span>
           </div>
         </div>
-        <div aria-label="Customer reviews" className="reviews-list">
+        <div
+          aria-label="Customer reviews"
+          className="reviews-list"
+          role="region"
+          tabIndex={0}
+        >
           {reviews.map((review) => (
             <article className="review-card" key={review.id}>
               <StarRating rating={review.rating} />

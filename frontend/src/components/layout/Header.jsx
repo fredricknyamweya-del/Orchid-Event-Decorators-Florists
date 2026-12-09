@@ -54,7 +54,7 @@ function Header({ activeSection }) {
         isScrolled ? "site-header-scrolled" : "site-header-transparent"
       }`}
     >
-      <div className="mx-auto flex min-h-[4.75rem] max-w-[90rem] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto flex min-h-19 max-w-360 items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <div className="shrink-0 [&_a]:items-start [&_a>span:first-child]:text-3xl [&_a>span:last-child]:text-[0.46rem] sm:[&_a>span:first-child]:text-4xl">
           <Logo />
         </div>
