@@ -5,14 +5,10 @@ import StickyMobileBar from "./components/layout/StickyMobileBar.jsx";
 import Footer from "./components/layout/Footer.jsx";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 
+const trackedSections = ["home", "shop", "story", "inquiry", "contact"];
+
 function App() {
-  const activeSection = useActiveSection([
-    "home",
-    "shop",
-    "story",
-    "inquiry",
-    "contact",
-  ]);
+  const activeSection = useActiveSection(trackedSections);
 
   return (
     <div className="min-h-screen bg-cream text-wine-brown">
