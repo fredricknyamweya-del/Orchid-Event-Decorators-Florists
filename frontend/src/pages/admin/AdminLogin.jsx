@@ -1,0 +1,65 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { api, TOKEN_KEY } from "../../api.js";
+
+function AdminLogin() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+    setIsSubmitting(true);
+    try {
+      const { access_token: token } = await api.login(email, password);
+      window.sessionStorage.setItem(TOKEN_KEY, token);
+      window.location.assign("/admin");
+    } catch (loginError) {
+      setError(loginError.message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="admin-login-page">
+      <div className="admin-login-art" aria-hidden="true">
+        <span className="admin-login-art-label">ORCHID · NAIROBI</span>
+        <p>Thoughtful flowers<br />for every occasion.</p>
+        <span className="admin-login-art-caption">THE FLOWER STUDIO · EST. 2018</span>
+      </div>
+      <section className="admin-login-panel">
+        <Link aria-label="Return to Orchid storefront" className="admin-brand" to="/">
+          <span className="admin-brand-wordmark">ORCHID</span>
+          <span>EVENT DECORATORS & FLORISTS<small>STUDIO ADMIN</small></span>
+        </Link>
+        <div className="admin-login-content">
+          <span className="admin-overline">PRIVATE ADMIN ACCESS</span>
+          <h1>Welcome back.</h1>
+          <p>Sign in to manage your products, prices, and catalogue imagery.</p>
+          <form className="admin-form" onSubmit={handleSubmit}>
+            <label>
+              Email address
+              <input autoComplete="username" autoFocus onChange={(event) => setEmail(event.target.value)} placeholder="admin@example.com" required type="email" value={email} />
+            </label>
+            <label>
+              Password
+              <input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required type="password" value={password} />
+            </label>
+            {error && <p className="admin-alert" role="alert">{error}</p>}
+            <button className="admin-primary-button" disabled={isSubmitting} type="submit">
+              {isSubmitting ? "Signing in..." : "Sign in to dashboard"}
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <Link className="admin-back-link" to="/">← Back to the storefront</Link>
+        </div>
+        <p className="admin-login-footer">SECURE ADMIN PORTAL <span>·</span> ORCHID FLORIST</p>
+      </section>
+    </main>
+  );
+}
+
+export default AdminLogin;

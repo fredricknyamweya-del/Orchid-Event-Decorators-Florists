@@ -1,13 +1,18 @@
 import { useState } from "react";
 import { useCart } from "../../context/CartContext.jsx";
-import { bouquets, giftPackages } from "../../data/products.js";
 import ProductCard from "../shop/ProductCard.jsx";
 import ProductTabs from "../shop/ProductTabs.jsx";
+import { useProducts } from "../../context/ProductsContext.jsx";
 
 function Shop() {
   const [activeTab, setActiveTab] = useState("bouquets");
   const { addItem, openCart } = useCart();
-  const products = activeTab === "bouquets" ? bouquets : giftPackages;
+  const { products: catalog } = useProducts();
+  const products = catalog.filter((product) =>
+    activeTab === "bouquets"
+      ? product.category === "bouquet"
+      : product.category === "package",
+  );
 
   const handleAddToCart = (product) => {
     addItem(product);
@@ -47,6 +52,11 @@ function Shop() {
               product={product}
             />
           ))}
+          {products.length === 0 && (
+            <p className="col-span-full py-10 text-center text-sm text-wine-muted">
+              New arrangements are on their way. Please check back soon.
+            </p>
+          )}
         </div>
       </div>
     </section>

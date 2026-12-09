@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { formatCurrency } from "../../utils/currency.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 import { business, createWhatsAppMessage } from "../../data/business.js";
+import { productImageUrl } from "../../api.js";
 
 function ProductCard({ product, onAddToCart }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -42,7 +43,7 @@ function ProductCard({ product, onAddToCart }) {
           className="product-image"
           loading="lazy"
           onError={() => setImageFailed(true)}
-          src={product.image}
+          src={productImageUrl(product.image)}
         />
       )}
       <div className="product-card-content">

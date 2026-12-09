@@ -5,6 +5,7 @@ export const bouquets = [
     price: 4500,
     image: "/images/bouquets/classic-red-roses.jpg",
     description: "A timeless gathering of richly coloured red roses.",
+    category: "bouquet",
   },
   {
     id: "blush-peonies",
@@ -12,6 +13,7 @@ export const bouquets = [
     price: 6500,
     image: "/images/bouquets/blush-peonies.jpg",
     description: "Soft blush peonies arranged with an airy, romantic feel.",
+    category: "bouquet",
   },
   {
     id: "spring-tulips",
@@ -19,6 +21,7 @@ export const bouquets = [
     price: 3800,
     image: "/images/bouquets/spring-tulips.jpg",
     description: "Fresh seasonal tulips in a bright, joyful palette.",
+    category: "bouquet",
   },
   {
     id: "white-lilies",
@@ -26,6 +29,7 @@ export const bouquets = [
     price: 4200,
     image: "/images/bouquets/white-lilies.jpg",
     description: "Elegant white lilies with a clean, graceful silhouette.",
+    category: "bouquet",
   },
   {
     id: "sunshine-sunflowers",
@@ -33,6 +37,7 @@ export const bouquets = [
     price: 3500,
     image: "/images/bouquets/sunshine-sunflowers.jpg",
     description: "Golden sunflowers arranged to bring a little sunshine.",
+    category: "bouquet",
   },
   {
     id: "purple-orchids",
@@ -40,6 +45,7 @@ export const bouquets = [
     price: 5500,
     image: "/images/bouquets/purple-orchids.jpg",
     description: "Sculptural purple orchids with a polished finish.",
+    category: "bouquet",
   },
 ];
 
@@ -50,6 +56,7 @@ export const giftPackages = [
     price: 6500,
     image: "/images/packages/thoughtful-moment.jpg",
     description: "A considered little collection for a meaningful day.",
+    category: "package",
     includes: ["Seasonal bouquet", "Handwritten message card"],
   },
   {
@@ -58,6 +65,7 @@ export const giftPackages = [
     price: 9500,
     image: "/images/packages/celebration-box.jpg",
     description: "A joyful gift set made for a special celebration.",
+    category: "package",
     includes: ["Signature bouquet", "Gift box", "Handwritten message card"],
   },
   {
@@ -66,6 +74,7 @@ export const giftPackages = [
     price: 12500,
     image: "/images/packages/orchid-keepsake.jpg",
     description: "A lasting gesture with elegant orchid stems.",
+    category: "package",
     includes: ["Potted orchid", "Ceramic planter", "Care card"],
   },
 ];

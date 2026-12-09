@@ -10,7 +10,7 @@ A light e-commerce website for a Nairobi florist. Customers browse bouquets and 
 - Inquiry form for custom requests
 - Customer reviews with admin approval
 - Same-day delivery logic (orders before 12:00 noon, Africa/Nairobi time)
-- Admin area for inquiries, reviews and product prices
+- Password-protected admin dashboard for managing catalogue products, prices, and images
 - Inquiry notifications to the admin by email
 
 ## Tech stack
@@ -75,13 +75,23 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create the tables, add sample data and start the API:
+Generate a password hash for the one admin account, then set `ADMIN_EMAIL`,
+`ADMIN_PASSWORD_HASH`, and a strong random `SECRET_KEY` in `backend/.env`.
+The hash command is shown in `backend/.env.example`. The API creates its
+catalogue table on startup. Add the initial products and start the API:
 
 ```bash
 alembic upgrade head
 python scripts/seed.py
 uvicorn app.main:app --reload --port 8000
 ```
+
+Visit `/admin` on the frontend to sign in. The admin can add products, change
+prices and descriptions, upload product images, and remove catalogue listings.
+Changes are saved in the backend database and appear in the storefront. Uploaded
+images are stored under `backend/uploads`; use persistent storage for this
+directory when deploying. The admin token is short-lived and kept for the
+current browser session only.
 
 The API runs at http://localhost:8000 and the interactive docs are at http://localhost:8000/docs.
 

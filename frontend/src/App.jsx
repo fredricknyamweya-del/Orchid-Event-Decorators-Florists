@@ -11,7 +11,12 @@ import Contact from "./components/sections/Contact.jsx";
 import Reviews from "./components/sections/Reviews.jsx";
 import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
+import { ProductsProvider } from "./context/ProductsContext.jsx";
+import { Routes, Route } from "react-router-dom";
 import { useActiveSection } from "./hooks/useActiveSection.js";
+import AdminLogin from "./pages/admin/AdminLogin.jsx";
+import AdminLayout from "./pages/admin/AdminLayout.jsx";
+import ProductsPage from "./pages/admin/ProductsPage.jsx";
 
 const trackedSections = [
   "home",
@@ -23,7 +28,7 @@ const trackedSections = [
   "reviews",
 ];
 
-function App() {
+function Storefront() {
   const activeSection = useActiveSection(trackedSections);
 
   return (
@@ -45,6 +50,29 @@ function App() {
         <CartDrawer />
       </div>
     </CartProvider>
+  );
+}
+
+function AdminArea() {
+  const token = window.sessionStorage.getItem("orchid-admin-token");
+
+  if (!token) return <AdminLogin />;
+
+  return (
+    <AdminLayout>
+      <ProductsPage />
+    </AdminLayout>
+  );
+}
+
+function App() {
+  return (
+    <ProductsProvider>
+      <Routes>
+        <Route path="/admin/*" element={<AdminArea />} />
+        <Route path="*" element={<Storefront />} />
+      </Routes>
+    </ProductsProvider>
   );
 }
 
