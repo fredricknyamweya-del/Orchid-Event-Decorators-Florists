@@ -1,0 +1,37 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+fastapi = ">=0.115"
+uvicorn = {version = ">=0.30", extras = ["standard"]}
+sqlalchemy = ">=2.0"
+alembic = ">=1.13"
+psycopg = {version = ">=3.2", extras = ["binary"]}
+pydantic = ">=2.8"
+pydantic-settings = ">=2.4"
+email-validator = ">=2.2"
+python-multipart = ">=0.0.9"
+pyjwt = ">=2.9"
+bcrypt = ">=4.2"
+httpx = ">=0.27"
+slowapi = ">=0.1.9"
+aiosmtplib = ">=3.0"
+tzdata = "*"
+
+[dev-packages]
+pytest = ">=8.3"
+pytest-asyncio = ">=0.24"
+ruff = ">=0.6"
+
+[requires]
+python_version = "3.12"
+
+[scripts]
+dev = "uvicorn app.main:app --reload --port 8000"
+test = "pytest"
+migrate = "alembic upgrade head"
+makemigration = "alembic revision --autogenerate -m"
+seed = "python scripts/seed.py"
+lint = "ruff check ."
