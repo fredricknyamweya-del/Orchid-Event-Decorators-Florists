@@ -15,12 +15,12 @@ export const business = {
   phones: [
     {
       local: "0726 794 785",
-      international: "+254726794785",
+      international: "+254 726 794 785",
       href: "tel:+254726794785",
     },
     {
       local: "0774 794 785",
-      international: "+254774794785",
+      international: "+254 774 794 785",
       href: "tel:+254774794785",
     },
   ],

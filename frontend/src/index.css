@@ -1188,6 +1188,45 @@ a {
   text-underline-offset: 3px;
 }
 
+.contact-phone-detail {
+  border-bottom: 1px solid var(--border);
+}
+
+.contact-phone-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.contact-phone {
+  display: flex;
+  min-height: 4.75rem;
+  flex-direction: column;
+  justify-content: center;
+  border: 1px solid var(--border);
+  background: rgb(255 255 255 / 38%);
+  padding: 0.85rem 1rem;
+  color: var(--wine-brown);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.contact-phone:hover {
+  border-color: var(--rose);
+  background: var(--surface);
+}
+
+.contact-phone-label {
+  margin-bottom: 0.25rem;
+  color: var(--rose);
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .contact-actions {
   display: flex;
   flex-direction: column;
@@ -1870,6 +1909,12 @@ a {
 
   .review-card {
     min-width: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  .contact-phone-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

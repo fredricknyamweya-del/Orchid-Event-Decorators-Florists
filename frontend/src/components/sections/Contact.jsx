@@ -20,13 +20,21 @@ function Contact() {
         </div>
         <div className="contact-grid">
           <div className="contact-details">
-            <div className="contact-detail">
+            <div className="contact-detail contact-phone-detail">
               <p className="eyebrow">Call us</p>
-              {business.phones.map((phone) => (
-                <a href={phone.href} key={phone.href}>
-                  {phone.local} ({phone.international})
-                </a>
-              ))}
+              <div className="contact-phone-list">
+                {business.phones.map((phone, index) => (
+                  <a
+                    className="contact-phone"
+                    href={phone.href}
+                    key={phone.href}
+                    aria-label={`Call number ${index + 1}: ${phone.international}`}
+                  >
+                    <span className="contact-phone-label">Number {index + 1}</span>
+                    <span>{phone.international}</span>
+                  </a>
+                ))}
+              </div>
             </div>
             <div className="contact-detail">
               <p className="eyebrow">Email</p>
