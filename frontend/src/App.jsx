@@ -6,6 +6,7 @@ import Footer from "./components/layout/Footer.jsx";
 import Hero from "./components/sections/Hero.jsx";
 import TrustStrip from "./components/sections/TrustStrip.jsx";
 import Shop from "./components/sections/Shop.jsx";
+import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 
@@ -33,6 +34,7 @@ function App() {
         </main>
         <Footer />
         <StickyMobileBar />
+        <CartDrawer />
       </div>
     </CartProvider>
   );

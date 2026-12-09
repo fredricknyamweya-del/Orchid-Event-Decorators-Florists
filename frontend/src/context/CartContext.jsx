@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useReducer } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useState,
+} from "react";
 
 const STORAGE_KEY = "orchid-florist-cart";
 
@@ -87,6 +94,7 @@ export function cartReducer(state, action) {
 
 export function CartProvider({ children }) {
   const [state, dispatch] = useReducer(cartReducer, undefined, loadInitialState);
+  const [isCartOpen, setIsCartOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -110,13 +118,16 @@ export function CartProvider({ children }) {
       items: state.items,
       subtotal,
       itemCount,
+      isCartOpen,
+      openCart: () => setIsCartOpen(true),
+      closeCart: () => setIsCartOpen(false),
       addItem: (item) => dispatch({ type: "add", item }),
       removeItem: (id) => dispatch({ type: "remove", id }),
       changeQuantity: (id, quantity) =>
         dispatch({ type: "setQuantity", id, quantity }),
       clearCart: () => dispatch({ type: "clear" }),
     };
-  }, [state.items]);
+  }, [isCartOpen, state.items]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

@@ -6,9 +6,14 @@ import ProductTabs from "../shop/ProductTabs.jsx";
 
 function Shop() {
   const [activeTab, setActiveTab] = useState("bouquets");
-  const { addItem } = useCart();
+  const { addItem, openCart } = useCart();
   const products = activeTab === "bouquets" ? bouquets : giftPackages;
   const panelId = `products-panel-${activeTab}`;
+
+  const handleAddToCart = (product) => {
+    addItem(product);
+    openCart();
+  };
 
   return (
     <section aria-labelledby="shop-heading" className="shop-section" id="shop">
@@ -39,7 +44,7 @@ function Shop() {
           {products.map((product) => (
             <ProductCard
               key={product.id}
-              onAddToCart={addItem}
+              onAddToCart={handleAddToCart}
               product={product}
             />
           ))}

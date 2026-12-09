@@ -33,7 +33,7 @@ function CartIcon() {
 function Header({ activeSection }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { itemCount } = useCart();
+  const { itemCount, openCart } = useCart();
   const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
   const whatsappHref = whatsappNumber
     ? buildWhatsAppUrl("Hi Orchid, I'd like to get in touch.")
@@ -73,29 +73,31 @@ function Header({ activeSection }) {
           <a className="button button-dark min-h-11 px-5" href="#shop">
             Shop Now
           </a>
-          <a
+          <button
             aria-label={`Shopping cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
             className="cart-link"
-            href="#shop"
+            onClick={openCart}
+            type="button"
           >
             <CartIcon />
             <span aria-live="polite" className="cart-count">
               {itemCount}
             </span>
-          </a>
+          </button>
         </nav>
 
         <div className="flex items-center gap-2 lg:hidden">
-          <a
+          <button
             aria-label={`Shopping cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
             className="cart-link"
-            href="#shop"
+            onClick={openCart}
+            type="button"
           >
             <CartIcon />
             <span aria-live="polite" className="cart-count">
               {itemCount}
             </span>
-          </a>
+          </button>
           <button
             aria-controls="mobile-navigation"
             aria-expanded={isMenuOpen}
