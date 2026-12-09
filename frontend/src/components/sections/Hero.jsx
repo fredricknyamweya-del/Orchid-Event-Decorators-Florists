@@ -1,5 +1,21 @@
 import { ArrowIcon } from "../ui/Icons.jsx";
 
+function AnimatedText({ text, offset = 0, className }) {
+  return (
+    <span aria-hidden="true" className={className}>
+      {[...text].map((character, index) => (
+        <span
+          className="hero-letter"
+          key={`${character}-${index}`}
+          style={{ "--letter-index": offset + index }}
+        >
+          {character === " " ? "\u00A0" : character}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export default function Hero() {
   return (
     <section
@@ -19,10 +35,15 @@ export default function Hero() {
           <p className="hero-eyebrow eyebrow mb-6 text-[#dfc2b2]">
             Nairobi florals · Thoughtful celebrations
           </p>
-          <h1 className="hero-title font-display text-[62px] font-light leading-[.88] tracking-[-.035em] sm:text-[82px] md:text-[102px]">
-            <span className="hero-title-elegance">Elegance in</span>
+          <h1
+            aria-label="Elegance in Every Detail"
+            className="hero-title font-display text-[62px] font-light leading-[.88] tracking-[-.035em] sm:text-[82px] md:text-[102px]"
+          >
+            <AnimatedText text="Elegance in" className="hero-title-elegance" />
             <br />
-            <em className="hero-title-detail">Every Detail</em>
+            <em className="hero-title-detail">
+              <AnimatedText text="Every Detail" offset={11} />
+            </em>
           </h1>
           <p className="hero-description mt-8 max-w-md text-[13px] font-light leading-7 text-[#eadfd5]">
             Artful flowers, meaningful gifts and beautifully considered events,
