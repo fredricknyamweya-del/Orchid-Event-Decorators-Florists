@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { useCart } from "../../context/CartContext.jsx";
 import Logo from "./Logo.jsx";
 import MobileMenu from "./MobileMenu.jsx";
 
@@ -32,6 +33,7 @@ function CartIcon() {
 function Header({ activeSection }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { itemCount } = useCart();
   const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
   const whatsappHref = whatsappNumber
     ? buildWhatsAppUrl("Hi Orchid, I'd like to get in touch.")
@@ -72,26 +74,26 @@ function Header({ activeSection }) {
             Shop Now
           </a>
           <a
-            aria-label="Shopping cart, 0 items"
+            aria-label={`Shopping cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
             className="cart-link"
             href="#shop"
           >
             <CartIcon />
-            <span aria-hidden="true" className="cart-count">
-              0
+            <span aria-live="polite" className="cart-count">
+              {itemCount}
             </span>
           </a>
         </nav>
 
         <div className="flex items-center gap-2 lg:hidden">
           <a
-            aria-label="Shopping cart, 0 items"
+            aria-label={`Shopping cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
             className="cart-link"
             href="#shop"
           >
             <CartIcon />
-            <span aria-hidden="true" className="cart-count">
-              0
+            <span aria-live="polite" className="cart-count">
+              {itemCount}
             </span>
           </a>
           <button

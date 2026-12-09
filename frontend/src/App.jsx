@@ -5,6 +5,7 @@ import StickyMobileBar from "./components/layout/StickyMobileBar.jsx";
 import Footer from "./components/layout/Footer.jsx";
 import Hero from "./components/sections/Hero.jsx";
 import TrustStrip from "./components/sections/TrustStrip.jsx";
+import { CartProvider } from "./context/CartContext.jsx";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 
 const trackedSections = ["home", "shop", "story", "inquiry", "contact"];
@@ -13,24 +14,26 @@ function App() {
   const activeSection = useActiveSection(trackedSections);
 
   return (
-    <div className="min-h-screen bg-cream text-wine-brown">
-      <AnnouncementBar />
-      <Header activeSection={activeSection} />
-      <main>
-        <Hero />
-        <TrustStrip />
-        <section aria-label="Shop" className="layout-placeholder" id="shop" />
-        <section aria-label="Our Story" className="layout-placeholder" id="story" />
-        <section aria-label="Inquiry" className="layout-placeholder" id="inquiry" />
-        <section aria-label="Contact" className="layout-placeholder" id="contact">
-          <div className="flex min-h-[65svh] items-center justify-center px-6">
-            <Logo />
-          </div>
-        </section>
-      </main>
-      <Footer />
-      <StickyMobileBar />
-    </div>
+    <CartProvider>
+      <div className="min-h-screen bg-cream text-wine-brown">
+        <AnnouncementBar />
+        <Header activeSection={activeSection} />
+        <main>
+          <Hero />
+          <TrustStrip />
+          <section aria-label="Shop" className="layout-placeholder" id="shop" />
+          <section aria-label="Our Story" className="layout-placeholder" id="story" />
+          <section aria-label="Inquiry" className="layout-placeholder" id="inquiry" />
+          <section aria-label="Contact" className="layout-placeholder" id="contact">
+            <div className="flex min-h-[65svh] items-center justify-center px-6">
+              <Logo />
+            </div>
+          </section>
+        </main>
+        <Footer />
+        <StickyMobileBar />
+      </div>
+    </CartProvider>
   );
 }
 
