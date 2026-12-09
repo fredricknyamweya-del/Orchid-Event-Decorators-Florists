@@ -5,12 +5,12 @@ function Contact() {
   const whatsappHref = whatsappNumber
     ? buildWhatsAppUrl("Hi Orchid, I'd like to get in touch.")
     : "#inquiry";
-  const phoneNumber = "+254 7XX XXX XXX";
-  const telephoneHref = "tel:+2547XXXXXXXX";
+  const phoneNumber = "+254 726 794 785";
+  const telephoneHref = "tel:+254726794785";
 
   return (
     <section aria-labelledby="contact-heading" className="contact-section" id="contact">
-      <div className="mx-auto max-w-[90rem] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+      <div className="mx-auto max-w-360 px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
         <div className="contact-heading">
           <p className="eyebrow text-rose">We’d love to hear from you</p>
           <h2
@@ -24,7 +24,7 @@ function Contact() {
           <div className="contact-details">
             <div className="contact-detail">
               <p className="eyebrow">Call us</p>
-              <a href={telephoneHref}>{phoneNumber} [EDIT]</a>
+              <a href={telephoneHref}>{phoneNumber}</a>
             </div>
             <div className="contact-detail">
               <p className="eyebrow">Email</p>
@@ -72,7 +72,7 @@ function Contact() {
             </p>
             <div className="mt-3 flex flex-wrap gap-x-5">
               <a
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
                 href="https://www.google.com/maps/dir/?api=1&destination=-1.2634768,36.760336"
                 rel="noopener noreferrer"
                 target="_blank"
@@ -80,7 +80,7 @@ function Contact() {
                 Get directions
               </a>
               <a
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
                 href={
                   whatsappNumber
                     ? buildWhatsAppUrl(
@@ -107,7 +107,7 @@ function Contact() {
               title="Map showing the Orchid Event Decorators & Florists location"
             />
             <a
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
               href="https://maps.app.goo.gl/42CTSVhnewyqn6Tr5"
               rel="noopener noreferrer"
               target="_blank"
