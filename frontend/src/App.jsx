@@ -7,6 +7,8 @@ import TrustStrip from "./components/sections/TrustStrip.jsx";
 import Shop from "./components/sections/Shop.jsx";
 import Portfolio from "./components/sections/Portfolio.jsx";
 import OurStory from "./components/sections/OurStory.jsx";
+import InquirySection from "./components/sections/InquirySection.jsx";
+import Contact from "./components/sections/Contact.jsx";
 import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { useActiveSection } from "./hooks/useActiveSection.js";
@@ -27,10 +29,8 @@ function App() {
           <Shop />
           <Portfolio />
           <OurStory />
-          <section aria-label="Inquiry" className="layout-placeholder" id="inquiry" />
-          <section aria-label="Contact" className="layout-placeholder" id="contact">
-            <div className="flex min-h-[65svh] items-center justify-center px-6" />
-          </section>
+          <InquirySection />
+          <Contact />
         </main>
         <Footer />
         <StickyMobileBar />
