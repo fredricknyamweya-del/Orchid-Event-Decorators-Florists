@@ -59,16 +59,62 @@ function Contact() {
               </p>
             )}
           </div>
-          <div
-            aria-label="Map placeholder for the Orchid florist service area in Nairobi. Add a verified map embed or location."
-            className="contact-map-placeholder"
-            role="img"
-          >
-            <span className="contact-map-marker" aria-hidden="true">
-              O
-            </span>
-            <p>Nairobi, Kenya</p>
-            <span>[EDIT] Add verified studio location or map embed</span>
+          <div className="min-w-0">
+            <p className="eyebrow text-rose">Find us</p>
+            <h3 className="mt-2 font-display text-3xl font-normal leading-tight">
+              Orchid Event Decorators &amp; Florists
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-wine-muted">
+              [EDIT: add the street address or area name here]
+            </p>
+            <p className="text-sm leading-6 text-wine-muted">
+              Tuesday to Saturday, 9am to 5pm [EDIT]
+            </p>
+            <div className="mt-3 flex flex-wrap gap-x-5">
+              <a
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
+                href="https://www.google.com/maps/dir/?api=1&destination=-1.2634768,36.760336"
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Get directions
+              </a>
+              <a
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
+                href={
+                  whatsappNumber
+                    ? buildWhatsAppUrl(
+                        "Hi Orchid, I'd like to visit your studio. Could you confirm directions and opening hours?",
+                      )
+                    : "#inquiry"
+                }
+                rel={whatsappNumber ? "noopener noreferrer" : undefined}
+                target={whatsappNumber ? "_blank" : undefined}
+              >
+                Chat on WhatsApp
+              </a>
+            </div>
+            {!whatsappNumber && (
+              <p className="contact-config-note">
+                Set VITE_WHATSAPP_NUMBER in frontend/.env to enable direct WhatsApp contact.
+              </p>
+            )}
+            <iframe
+              className="mt-4 h-55 w-full border border-[#cdbfb2] lg:h-65"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              src="https://www.google.com/maps?q=-1.2634768,36.760336&z=15&output=embed"
+              title="Map showing the Orchid Event Decorators & Florists location"
+            />
+            <a
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
+              href="https://maps.app.goo.gl/42CTSVhnewyqn6Tr5"
+              rel="noopener noreferrer"
+              target="_blank"
+              title="View OrchidzEvents on Google Maps"
+            >
+              View on Google Maps
+            </a>
           </div>
         </div>
       </div>
