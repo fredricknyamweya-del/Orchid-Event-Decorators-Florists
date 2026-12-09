@@ -1,4 +1,5 @@
 import Logo from "./Logo.jsx";
+import { business } from "../../data/business.js";
 
 function Footer() {
   return (
@@ -6,7 +7,7 @@ function Footer() {
       <div className="mx-auto flex max-w-360 flex-col items-center gap-5 px-6 py-10 text-center sm:flex-row sm:justify-between sm:text-left">
         <Logo />
         <p className="text-xs leading-6 text-cream/70">
-          Thoughtfully made in Nairobi. [EDIT]
+          {business.location} · {business.postalAddress}
         </p>
         <a className="footer-link" href="#contact">
           Get in touch

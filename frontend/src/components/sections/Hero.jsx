@@ -1,9 +1,9 @@
+import { business, createWhatsAppMessage } from "../../data/business.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 
 function Hero() {
-  const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
-  const whatsappHref = whatsappNumber
-    ? buildWhatsAppUrl("Hi Orchid, I'd like to place an order.")
+  const whatsappHref = business.whatsappNumber
+    ? buildWhatsAppUrl(createWhatsAppMessage("I'd like to place an order."))
     : "#contact";
 
   return (
@@ -18,7 +18,7 @@ function Hero() {
         </span>
       </div>
       <div className="hero-content">
-        <p className="eyebrow text-cream/85">Floristry · Nairobi, Kenya</p>
+        <p className="eyebrow text-cream/85">{business.location}</p>
         <h1
           className="mt-5 max-w-3xl font-display text-5xl font-light leading-[0.94] sm:text-7xl lg:text-8xl"
           id="hero-heading"
@@ -35,19 +35,19 @@ function Hero() {
           </a>
           <a
             aria-label={
-              whatsappNumber
+              business.whatsappNumber
                 ? "Order via WhatsApp in a new tab"
                 : "Set VITE_WHATSAPP_NUMBER to enable WhatsApp ordering"
             }
             className="button button-ghost border-cream text-cream hover:border-cream hover:text-cream w-full sm:w-auto"
             href={whatsappHref}
-            rel={whatsappNumber ? "noopener noreferrer" : undefined}
-            target={whatsappNumber ? "_blank" : undefined}
+            rel={business.whatsappNumber ? "noopener noreferrer" : undefined}
+            target={business.whatsappNumber ? "_blank" : undefined}
           >
             Order via WhatsApp
           </a>
         </div>
-        {!whatsappNumber && (
+        {!business.whatsappNumber && (
           <p className="mt-3 text-xs text-cream/80">
             Set VITE_WHATSAPP_NUMBER in frontend/.env to enable direct ordering.
           </p>

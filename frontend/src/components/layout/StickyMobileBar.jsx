@@ -1,4 +1,5 @@
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { business, createWhatsAppMessage } from "../../data/business.js";
 
 function WhatsAppIcon() {
   return (
@@ -9,9 +10,8 @@ function WhatsAppIcon() {
 }
 
 function StickyMobileBar() {
-  const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
-  const whatsappHref = whatsappNumber
-    ? buildWhatsAppUrl("Hi Orchid, I'd like to get in touch.")
+  const whatsappHref = business.whatsappNumber
+    ? buildWhatsAppUrl(createWhatsAppMessage("I'd like to get in touch."))
     : "#contact";
 
   return (

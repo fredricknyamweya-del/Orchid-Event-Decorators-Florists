@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { business, createWhatsAppMessage } from "../../data/business.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 import { useCart } from "../../context/CartContext.jsx";
 import Logo from "./Logo.jsx";
@@ -34,9 +35,8 @@ function Header({ activeSection }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { itemCount, openCart } = useCart();
-  const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
-  const whatsappHref = whatsappNumber
-    ? buildWhatsAppUrl("Hi Orchid, I'd like to get in touch.")
+  const whatsappHref = business.whatsappNumber
+    ? buildWhatsAppUrl(createWhatsAppMessage("I'd like to get in touch."))
     : "#contact";
 
   useEffect(() => {

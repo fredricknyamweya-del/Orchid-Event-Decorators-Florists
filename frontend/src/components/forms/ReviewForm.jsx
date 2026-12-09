@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { createWhatsAppMessage } from "../../data/business.js";
 import StarRating from "../ui/StarRating.jsx";
 
 function ReviewForm({ onClose }) {
@@ -30,7 +31,7 @@ function ReviewForm({ onClose }) {
 
     try {
       const message = [
-        "Hi Orchid, I'd like to leave a review.",
+        createWhatsAppMessage("I'd like to leave a review."),
         `Name: ${name.trim()}`,
         `Rating: ${rating}/5`,
         `Review: ${review.trim()}`,

@@ -1,10 +1,11 @@
+import { business } from "../data/business.js";
+
 export function buildWhatsAppUrl(message) {
-  const configuredNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
-  const phoneNumber = configuredNumber?.replace(/\D/g, "");
+  const phoneNumber = business.whatsappNumber?.replace(/\D/g, "");
 
   if (!phoneNumber) {
     throw new Error(
-      "VITE_WHATSAPP_NUMBER is missing. Set it in frontend/.env before opening WhatsApp.",
+      "WhatsApp number is missing. Set VITE_WHATSAPP_NUMBER in frontend/.env before opening WhatsApp.",
     );
   }
 

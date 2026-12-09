@@ -49,7 +49,7 @@ describe("ProductCard", () => {
 
     expect(url.origin + url.pathname).toBe("https://wa.me/254726794785");
     expect(url.searchParams.get("text")).toBe(
-      "Hi Orchid, I'd like to order: Classic Red Roses (KSh 4,500). Delivery area: ____ .",
+      "Hi O.E.P, I'd like to order: Classic Red Roses (KSh 4,500). Delivery area: ____ .",
     );
     expect(orderLink.getAttribute("target")).toBe("_blank");
     expect(orderLink.getAttribute("rel")).toBe("noopener noreferrer");

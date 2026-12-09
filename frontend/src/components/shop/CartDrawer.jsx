@@ -5,6 +5,7 @@ import { useScrollLock } from "../../hooks/useScrollLock.js";
 import { formatCurrency } from "../../utils/currency.js";
 import { getSameDayCutoffMessage } from "../../utils/delivery.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { business, createWhatsAppMessage } from "../../data/business.js";
 import CartItem from "./CartItem.jsx";
 import DeliverySelect from "./DeliverySelect.jsx";
 
@@ -33,7 +34,6 @@ function CartDrawer() {
   const [deliveryArea, setDeliveryArea] = useState("");
   const [cardMessage, setCardMessage] = useState("");
   const drawerRef = useRef(null);
-  const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
 
   useScrollLock(isCartOpen);
   useFocusTrap(drawerRef, isCartOpen);
@@ -57,7 +57,7 @@ function CartDrawer() {
   }, [isCartOpen]);
 
   const orderMessage = [
-    "Hi Orchid, I'd like to place an order:",
+    createWhatsAppMessage("I'd like to place an order:"),
     ...items.map(
       (item) =>
         `• ${item.name} x ${item.quantity} — ${formatCurrency(Number(item.price) * item.quantity)}`,
@@ -67,7 +67,7 @@ function CartDrawer() {
     `Card message: ${cardMessage.trim() || "None"}`,
   ].join("\n");
   const checkoutHref =
-    items.length > 0 && whatsappNumber
+    items.length > 0 && business.whatsappNumber
       ? buildWhatsAppUrl(orderMessage)
       : undefined;
 
@@ -172,7 +172,7 @@ function CartDrawer() {
                   Send Order List via WhatsApp
                 </button>
               )}
-              {!whatsappNumber && (
+              {!business.whatsappNumber && (
                 <p className="cart-config-note">
                   Set VITE_WHATSAPP_NUMBER in frontend/.env to enable ordering.
                 </p>

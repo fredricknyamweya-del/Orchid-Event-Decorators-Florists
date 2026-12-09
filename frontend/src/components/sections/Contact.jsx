@@ -1,12 +1,10 @@
+import { business, createWhatsAppMessage } from "../../data/business.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 
 function Contact() {
-  const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
-  const whatsappHref = whatsappNumber
-    ? buildWhatsAppUrl("Hi Orchid, I'd like to get in touch.")
+  const whatsappHref = business.whatsappNumber
+    ? buildWhatsAppUrl(createWhatsAppMessage("I'd like to get in touch."))
     : "#inquiry";
-  const phoneNumber = "+254 726 794 785";
-  const telephoneHref = "tel:+254726794785";
 
   return (
     <section aria-labelledby="contact-heading" className="contact-section" id="contact">
@@ -24,36 +22,43 @@ function Contact() {
           <div className="contact-details">
             <div className="contact-detail">
               <p className="eyebrow">Call us</p>
-              <a href={telephoneHref}>{phoneNumber}</a>
+              {business.phones.map((phone) => (
+                <a href={phone.href} key={phone.href}>
+                  {phone.local} ({phone.international})
+                </a>
+              ))}
             </div>
             <div className="contact-detail">
               <p className="eyebrow">Email</p>
-              <a href="mailto:hello@orchidflorist.co.ke">
-                hello@orchidflorist.co.ke [EDIT]
+              <a href={`mailto:${business.email}`}>
+                {business.email}
               </a>
             </div>
             <div className="contact-detail">
               <p className="eyebrow">Studio hours</p>
-              <p>Tuesday to Saturday, 9am to 5pm [EDIT]</p>
+              <p>{business.hours}</p>
             </div>
             <div className="contact-detail">
-              <p className="eyebrow">Delivery areas</p>
-              <p>Nairobi and surrounding areas [EDIT]</p>
+              <p className="eyebrow">Postal address</p>
+              <p>{business.postalAddress}</p>
             </div>
             <div className="contact-actions">
-              <a className="button button-dark" href={telephoneHref}>
-                Tap to call
-              </a>
+              {business.phones.map((phone, index) => (
+                <a className="button button-dark" href={phone.href} key={phone.href}>
+                  {index === 0 ? "Call us" : "Call alternate number"}
+                </a>
+              ))}
               <a
                 className="button button-whatsapp"
                 href={whatsappHref}
-                rel={whatsappNumber ? "noopener noreferrer" : undefined}
-                target={whatsappNumber ? "_blank" : undefined}
+                rel={business.whatsappNumber ? "noopener noreferrer" : undefined}
+                target={business.whatsappNumber ? "_blank" : undefined}
               >
                 Tap to WhatsApp
               </a>
             </div>
-            {!whatsappNumber && (
+            <p className="contact-config-note">{business.whatsappConfirmation}</p>
+            {!business.whatsappNumber && (
               <p className="contact-config-note">
                 Set VITE_WHATSAPP_NUMBER in frontend/.env to enable direct WhatsApp contact.
               </p>
@@ -62,13 +67,13 @@ function Contact() {
           <div className="min-w-0">
             <p className="eyebrow text-rose">Find us</p>
             <h3 className="mt-2 font-display text-3xl font-normal leading-tight">
-              Orchid Event Decorators &amp; Florists
+              {business.name}
             </h3>
             <p className="mt-2 text-sm leading-6 text-wine-muted">
-              [EDIT: add the street address or area name here]
+              {business.location}
             </p>
             <p className="text-sm leading-6 text-wine-muted">
-              Tuesday to Saturday, 9am to 5pm [EDIT]
+              {business.hours}
             </p>
             <div className="mt-3 flex flex-wrap gap-x-5">
               <a
@@ -82,19 +87,21 @@ function Contact() {
               <a
                 className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
                 href={
-                  whatsappNumber
+                  business.whatsappNumber
                     ? buildWhatsAppUrl(
-                        "Hi Orchid, I'd like to visit your studio. Could you confirm directions and opening hours?",
+                        createWhatsAppMessage(
+                          "I'd like to visit your studio. Could you confirm directions and opening hours?",
+                        ),
                       )
                     : "#inquiry"
                 }
-                rel={whatsappNumber ? "noopener noreferrer" : undefined}
-                target={whatsappNumber ? "_blank" : undefined}
+                rel={business.whatsappNumber ? "noopener noreferrer" : undefined}
+                target={business.whatsappNumber ? "_blank" : undefined}
               >
                 Chat on WhatsApp
               </a>
             </div>
-            {!whatsappNumber && (
+            {!business.whatsappNumber && (
               <p className="contact-config-note">
                 Set VITE_WHATSAPP_NUMBER in frontend/.env to enable direct WhatsApp contact.
               </p>
@@ -104,14 +111,14 @@ function Contact() {
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               src="https://www.google.com/maps?q=-1.2634768,36.760336&z=15&output=embed"
-              title="Map showing the Orchid Event Decorators & Florists location"
+              title={`Map showing the ${business.name} location`}
             />
             <a
               className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
               href="https://maps.app.goo.gl/42CTSVhnewyqn6Tr5"
               rel="noopener noreferrer"
               target="_blank"
-              title="View OrchidzEvents on Google Maps"
+              title={`View ${business.mapListingName} on Google Maps`}
             >
               View on Google Maps
             </a>

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { formatCurrency } from "../../utils/currency.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { business, createWhatsAppMessage } from "../../data/business.js";
 
 function ProductCard({ product, onAddToCart }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [wasAdded, setWasAdded] = useState(false);
-  const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
-  const whatsappMessage = `Hi Orchid, I'd like to order: ${product.name} (${formatCurrency(product.price)}). Delivery area: ____ .`;
-  const whatsappHref = whatsappNumber
+  const whatsappMessage = createWhatsAppMessage(
+    `I'd like to order: ${product.name} (${formatCurrency(product.price)}). Delivery area: ____ .`,
+  );
+  const whatsappHref = business.whatsappNumber
     ? buildWhatsAppUrl(whatsappMessage)
     : "#shop";
 
@@ -70,14 +72,14 @@ function ProductCard({ product, onAddToCart }) {
           </button>
           <a
             aria-label={
-              whatsappNumber
+              business.whatsappNumber
                 ? `Order ${product.name} via WhatsApp in a new tab`
                 : "Set VITE_WHATSAPP_NUMBER to enable WhatsApp ordering"
             }
             className="button button-whatsapp w-full"
             href={whatsappHref}
-            rel={whatsappNumber ? "noopener noreferrer" : undefined}
-            target={whatsappNumber ? "_blank" : undefined}
+            rel={business.whatsappNumber ? "noopener noreferrer" : undefined}
+            target={business.whatsappNumber ? "_blank" : undefined}
           >
             Order via WhatsApp
           </a>

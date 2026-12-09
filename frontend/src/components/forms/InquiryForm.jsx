@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { createWhatsAppMessage } from "../../data/business.js";
 
 const initialForm = {
   name: "",
@@ -96,7 +97,7 @@ function validateForm(form) {
 
 function buildInquiryMessage(form) {
   return [
-    "Hi Orchid, I'd like to make an event inquiry.",
+    createWhatsAppMessage("I'd like to make an event inquiry."),
     `Name: ${form.name.trim()}`,
     `Phone / WhatsApp: ${form.phone.trim()}`,
     `Email: ${form.email.trim() || "Not provided"}`,
