@@ -1194,7 +1194,7 @@ a {
 
 .contact-phone-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
@@ -1909,12 +1909,6 @@ a {
 
   .review-card {
     min-width: 0;
-  }
-}
-
-@media (min-width: 640px) {
-  .contact-phone-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
