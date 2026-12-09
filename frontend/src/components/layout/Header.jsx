@@ -40,7 +40,7 @@ function Header({ activeSection }) {
     : "#contact";
 
   useEffect(() => {
-    const updateScrollState = () => setIsScrolled(window.scrollY > 24);
+    const updateScrollState = () => setIsScrolled(window.scrollY >= 48);
 
     updateScrollState();
     window.addEventListener("scroll", updateScrollState, { passive: true });

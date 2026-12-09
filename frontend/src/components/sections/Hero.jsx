@@ -1,64 +1,44 @@
-import { business, createWhatsAppMessage } from "../../data/business.js";
-import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { ArrowIcon } from "../ui/Icons.jsx";
 
-function Hero() {
-  const whatsappHref = business.whatsappNumber
-    ? buildWhatsAppUrl(createWhatsAppMessage("I'd like to place an order."))
-    : "#contact";
-
+export default function Hero() {
   return (
-    <section aria-labelledby="hero-heading" className="hero-section" id="home">
-      <div
-        aria-label="Hero floral photography placeholder. Add an image to public/images/hero."
-        className="hero-image-placeholder"
-        role="img"
-      >
-        <span className="hero-placeholder-label">
-          Hero image needed · public/images/hero/
-        </span>
-      </div>
-      <div className="hero-content">
-        <p className="eyebrow text-cream/85">{business.location}</p>
-        <h1
-          className="mt-5 max-w-3xl font-display text-5xl font-light leading-[0.94] sm:text-7xl lg:text-8xl"
-          id="hero-heading"
-        >
-          Flowers for the moments that matter.
-        </h1>
-        <p className="mt-5 max-w-lg text-sm leading-7 text-cream/85 sm:text-base">
-          Thoughtfully gathered blooms and meaningful details, made for your
-          most memorable moments. [EDIT]
-        </p>
-        <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-          <a className="button button-light w-full sm:w-auto" href="#shop">
-            Shop Now
-          </a>
-          <a
-            aria-label={
-              business.whatsappNumber
-                ? "Order via WhatsApp in a new tab"
-                : "Set VITE_WHATSAPP_NUMBER to enable WhatsApp ordering"
-            }
-            className="button button-ghost border-cream text-cream hover:border-cream hover:text-cream w-full sm:w-auto"
-            href={whatsappHref}
-            rel={business.whatsappNumber ? "noopener noreferrer" : undefined}
-            target={business.whatsappNumber ? "_blank" : undefined}
-          >
-            Order via WhatsApp
-          </a>
-        </div>
-        {!business.whatsappNumber && (
-          <p className="mt-3 text-xs text-cream/80">
-            Set VITE_WHATSAPP_NUMBER in frontend/.env to enable direct ordering.
+    <section
+      id="home"
+      className="relative min-h-[760px] bg-[#2b181b] md:min-h-[840px]"
+    >
+      <img
+        src="/images/orchid-hero.png"
+        alt="Sculptural orchid and rose arrangement by Orchid Event Planners and Florists"
+        loading="eager"
+        fetchPriority="high"
+        onError={(event) => event.currentTarget.remove()}
+        className="absolute inset-0 size-full object-cover object-[68%_center]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#211114]/95 via-[#29171a]/60 to-transparent" />
+      <div className="relative z-10 mx-auto flex min-h-[760px] max-w-[1440px] items-center px-6 pt-28 md:min-h-[840px] md:px-10 lg:px-14">
+        <div className="max-w-[700px] text-[#fff8ef]">
+          <p className="eyebrow mb-6 text-[#dfc2b2]">
+            Nairobi florals · Thoughtful celebrations
           </p>
-        )}
+          <h1 className="font-display text-[62px] font-light leading-[.88] tracking-[-.035em] sm:text-[82px] md:text-[102px]">
+            Elegance in
+            <br />
+            <em>Every Detail</em>
+          </h1>
+          <p className="mt-8 max-w-md text-[13px] font-light leading-7 text-[#eadfd5]">
+            Artful flowers, meaningful gifts and beautifully considered events,
+            crafted in Nairobi and delivered with care.
+          </p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <a href="#shop" className="button-light">
+              Shop flowers <ArrowIcon />
+            </a>
+            <a href="#inquiry" className="button-ghost">
+              Plan an event
+            </a>
+          </div>
+        </div>
       </div>
-      <a aria-label="Scroll to shop" className="hero-scroll-cue" href="#shop">
-        <span>Discover</span>
-        <span aria-hidden="true" className="hero-scroll-line" />
-      </a>
     </section>
   );
 }
-
-export default Hero;
