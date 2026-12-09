@@ -64,7 +64,7 @@ export const business = {
     "Zamara",
     "ECU Worldwide",
   ],
-  hours: "Monday–Saturday, 8:00 am–6:00 pm",
+  hours: "Mon - Sat: 9:00 AM - 6:00 PM\nSunday: Closed",
 };
 
 export function createWhatsAppMessage(message) {

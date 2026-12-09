@@ -43,8 +43,12 @@ function Contact() {
               </a>
             </div>
             <div className="contact-detail">
-              <p className="eyebrow">Studio hours</p>
-              <p>{business.hours}</p>
+              <p className="eyebrow">Our Working Hours</p>
+              <p className="contact-working-hours">
+                Mon - Sat: 9:00 AM - 6:00 PM
+                <br />
+                Sunday: Closed
+              </p>
             </div>
             <div className="contact-detail">
               <p className="eyebrow">Postal address</p>
@@ -79,8 +83,10 @@ function Contact() {
             <p className="mt-2 text-sm leading-6 text-wine-muted">
               {business.location}
             </p>
-            <p className="text-sm leading-6 text-wine-muted">
-              {business.hours}
+            <p className="contact-working-hours text-sm leading-6 text-wine-muted">
+              Mon - Sat: 9:00 AM - 6:00 PM
+              <br />
+              Sunday: Closed
             </p>
             <div className="mt-3 flex flex-wrap gap-x-5">
               <a

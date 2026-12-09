@@ -1183,6 +1183,11 @@ a {
   line-height: 1.6;
 }
 
+.contact-working-hours {
+  display: block;
+  white-space: normal;
+}
+
 .contact-detail > a {
   font-weight: 600;
   text-underline-offset: 3px;
