@@ -3,6 +3,8 @@ import AnnouncementBar from "./components/layout/AnnouncementBar.jsx";
 import Header from "./components/layout/Header.jsx";
 import StickyMobileBar from "./components/layout/StickyMobileBar.jsx";
 import Footer from "./components/layout/Footer.jsx";
+import Hero from "./components/sections/Hero.jsx";
+import TrustStrip from "./components/sections/TrustStrip.jsx";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 
 const trackedSections = ["home", "shop", "story", "inquiry", "contact"];
@@ -15,7 +17,8 @@ function App() {
       <AnnouncementBar />
       <Header activeSection={activeSection} />
       <main>
-        <section aria-label="Home" className="layout-placeholder" id="home" />
+        <Hero />
+        <TrustStrip />
         <section aria-label="Shop" className="layout-placeholder" id="shop" />
         <section aria-label="Our Story" className="layout-placeholder" id="story" />
         <section aria-label="Inquiry" className="layout-placeholder" id="inquiry" />
