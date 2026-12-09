@@ -19,10 +19,10 @@ export default function Hero() {
           <p className="hero-eyebrow eyebrow mb-6 text-[#dfc2b2]">
             Nairobi florals · Thoughtful celebrations
           </p>
-          <h1 className="font-display text-[62px] font-light leading-[.88] tracking-[-.035em] sm:text-[82px] md:text-[102px]">
-            Elegance in
+          <h1 className="hero-title font-display text-[62px] font-light leading-[.88] tracking-[-.035em] sm:text-[82px] md:text-[102px]">
+            <span className="hero-title-elegance">Elegance in</span>
             <br />
-            <em>Every Detail</em>
+            <em className="hero-title-detail">Every Detail</em>
           </h1>
           <p className="hero-description mt-8 max-w-md text-[13px] font-light leading-7 text-[#eadfd5]">
             Artful flowers, meaningful gifts and beautifully considered events,

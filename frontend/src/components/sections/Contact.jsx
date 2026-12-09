@@ -105,13 +105,15 @@ function Contact() {
                 Set VITE_WHATSAPP_NUMBER in frontend/.env to enable direct WhatsApp contact.
               </p>
             )}
-            <iframe
-              className="mt-4 h-55 w-full border border-line lg:h-65"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              src="https://www.google.com/maps?q=-1.2634768,36.760336&z=15&output=embed"
-              title={`Map showing the ${business.name} location`}
-            />
+            <div className="contact-map-frame mt-4">
+              <iframe
+                className="contact-map"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                src="https://www.google.com/maps?q=-1.2634768,36.760336&z=15&output=embed"
+                title={`Map showing the ${business.name} location`}
+              />
+            </div>
             <a
               className="inline-flex min-h-11 items-center text-sm font-semibold text-wine-brown underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-rose focus-visible:outline-offset-2"
               href="https://maps.app.goo.gl/42CTSVhnewyqn6Tr5"
