@@ -1,6 +1,5 @@
 import AnnouncementBar from "./components/layout/AnnouncementBar.jsx";
 import Header from "./components/layout/Header.jsx";
-import StickyMobileBar from "./components/layout/StickyMobileBar.jsx";
 import Footer from "./components/layout/Footer.jsx";
 import Hero from "./components/sections/Hero.jsx";
 import TrustStrip from "./components/sections/TrustStrip.jsx";
@@ -43,7 +42,6 @@ function App() {
           <Reviews />
         </main>
         <Footer />
-        <StickyMobileBar />
         <CartDrawer />
       </div>
     </CartProvider>

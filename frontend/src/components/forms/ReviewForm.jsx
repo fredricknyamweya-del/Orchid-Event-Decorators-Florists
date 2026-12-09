@@ -9,6 +9,11 @@ function ReviewForm({ onClose }) {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
 
+  const handleRatingChange = (nextRating) => {
+    setRating(nextRating);
+    setErrors((currentErrors) => ({ ...currentErrors, rating: "" }));
+  };
+
   const handleSubmit = (event) => {
     event.preventDefault();
     const nextErrors = {};
@@ -62,7 +67,7 @@ function ReviewForm({ onClose }) {
         <StarRating
           interactive
           label="Choose a rating"
-          onChange={setRating}
+          onChange={handleRatingChange}
           rating={rating}
         />
         {errors.rating && (

@@ -1426,8 +1426,8 @@ a {
 
 .quantity-button {
   display: inline-flex;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   align-items: center;
   justify-content: center;
   border: 0;
@@ -1464,7 +1464,7 @@ a {
 }
 
 .cart-remove-button {
-  min-height: 36px;
+  min-height: 44px;
   border: 0;
   background: transparent;
   color: var(--rose);
