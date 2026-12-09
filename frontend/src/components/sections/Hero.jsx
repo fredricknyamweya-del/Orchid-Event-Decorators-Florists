@@ -4,18 +4,17 @@ export default function Hero() {
   return (
     <section
       id="home"
-      className="relative min-h-[760px] bg-[#2b181b] md:min-h-[840px]"
+      className="relative min-h-[560px] bg-[#2b181b] md:min-h-[620px]"
     >
       <img
-        src="/images/orchid-hero.png"
-        alt="Sculptural orchid and rose arrangement by Orchid Event Planners and Florists"
+        src="/images/hero/hero-flowers.jpg"
+        alt="Sunlit orange flower garden"
         loading="eager"
         fetchPriority="high"
-        onError={(event) => event.currentTarget.remove()}
         className="absolute inset-0 size-full object-cover object-[68%_center]"
       />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#211114]/95 via-[#29171a]/60 to-transparent" />
-      <div className="relative z-10 mx-auto flex min-h-[760px] max-w-[1440px] items-center px-6 pt-28 md:min-h-[840px] md:px-10 lg:px-14">
+      <div className="absolute inset-0 bg-gradient-to-r from-[#211114]/95 via-[#29171a]/68 to-[#211114]/5" />
+      <div className="relative z-10 mx-auto flex min-h-[560px] max-w-[1440px] items-center px-6 pt-24 md:min-h-[620px] md:px-10 lg:px-14">
         <div className="max-w-[700px] text-[#fff8ef]">
           <p className="eyebrow mb-6 text-[#dfc2b2]">
             Nairobi florals · Thoughtful celebrations
