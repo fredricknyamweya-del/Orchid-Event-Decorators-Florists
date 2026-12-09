@@ -52,14 +52,24 @@ function ReviewForm({ onClose }) {
         {errors.name && <span className="field-error" id="reviewer-name-error">{errors.name}</span>}
       </div>
       <div className="review-form-field">
-        <span className="review-form-label" id="review-rating-label">Your rating</span>
+        <span
+          aria-describedby={errors.rating ? "review-rating-error" : undefined}
+          className="review-form-label"
+          id="review-rating-label"
+        >
+          Your rating
+        </span>
         <StarRating
           interactive
           label="Choose a rating"
           onChange={setRating}
           rating={rating}
         />
-        {errors.rating && <span className="field-error">{errors.rating}</span>}
+        {errors.rating && (
+          <span className="field-error" id="review-rating-error">
+            {errors.rating}
+          </span>
+        )}
       </div>
       <div className="review-form-field">
         <label htmlFor="review-text">Your review</label>

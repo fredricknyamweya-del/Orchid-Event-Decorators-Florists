@@ -3,7 +3,11 @@ function StarRating({ rating, label, onChange, interactive = false }) {
 
   if (interactive) {
     return (
-      <div aria-label={label ?? "Choose a rating"} className="star-rating-input">
+      <div
+        aria-label={label ?? "Choose a rating"}
+        className="star-rating-input"
+        role="group"
+      >
         {stars.map((star) => (
           <button
             aria-label={`${star} ${star === 1 ? "star" : "stars"}`}
