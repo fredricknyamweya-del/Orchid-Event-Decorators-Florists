@@ -5,6 +5,7 @@ import StickyMobileBar from "./components/layout/StickyMobileBar.jsx";
 import Footer from "./components/layout/Footer.jsx";
 import Hero from "./components/sections/Hero.jsx";
 import TrustStrip from "./components/sections/TrustStrip.jsx";
+import Shop from "./components/sections/Shop.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 
@@ -21,7 +22,7 @@ function App() {
         <main>
           <Hero />
           <TrustStrip />
-          <section aria-label="Shop" className="layout-placeholder" id="shop" />
+          <Shop />
           <section aria-label="Our Story" className="layout-placeholder" id="story" />
           <section aria-label="Inquiry" className="layout-placeholder" id="inquiry" />
           <section aria-label="Contact" className="layout-placeholder" id="contact">

@@ -1,0 +1,87 @@
+import { useState } from "react";
+import { formatCurrency } from "../../utils/currency.js";
+import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+
+function ProductCard({ product, onAddToCart }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const [wasAdded, setWasAdded] = useState(false);
+  const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER;
+  const whatsappMessage = `Hi Orchid, I'd like to order: ${product.name} (${formatCurrency(product.price)}). Delivery area: ____ .`;
+  const whatsappHref = whatsappNumber
+    ? buildWhatsAppUrl(whatsappMessage)
+    : "#shop";
+
+  const handleAddToCart = () => {
+    onAddToCart(product);
+    setWasAdded(true);
+    window.setTimeout(() => setWasAdded(false), 2500);
+  };
+
+  return (
+    <article className="product-card">
+      {imageFailed ? (
+        <div
+          aria-label={`${product.name} image placeholder. Add ${product.image} to frontend/public.`}
+          className="product-image-placeholder"
+          role="img"
+        >
+          <span>Product image needed</span>
+          <span className="product-image-path">{product.image}</span>
+        </div>
+      ) : (
+        <img
+          alt={`${product.name} floral arrangement`}
+          className="product-image"
+          loading="lazy"
+          onError={() => setImageFailed(true)}
+          src={product.image}
+        />
+      )}
+      <div className="product-card-content">
+        <div className="product-card-title-row">
+          <h3>{product.name}</h3>
+          <span className="product-price">{formatCurrency(product.price)}</span>
+        </div>
+        <p className="product-description">{product.description}</p>
+        {product.includes && (
+          <div className="product-includes">
+            <p className="eyebrow">Includes</p>
+            <ul>
+              {product.includes.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p className="delivery-tag">Same-day delivery</p>
+        <div className="product-actions">
+          <button
+            className="button button-dark w-full"
+            onClick={handleAddToCart}
+            type="button"
+          >
+            Shop Now
+          </button>
+          <a
+            aria-label={
+              whatsappNumber
+                ? `Order ${product.name} via WhatsApp in a new tab`
+                : "Set VITE_WHATSAPP_NUMBER to enable WhatsApp ordering"
+            }
+            className="button button-whatsapp w-full"
+            href={whatsappHref}
+            rel={whatsappNumber ? "noopener noreferrer" : undefined}
+            target={whatsappNumber ? "_blank" : undefined}
+          >
+            Order via WhatsApp
+          </a>
+        </div>
+        <p aria-live="polite" className="product-added-message">
+          {wasAdded ? `${product.name} added to cart.` : ""}
+        </p>
+      </div>
+    </article>
+  );
+}
+
+export default ProductCard;

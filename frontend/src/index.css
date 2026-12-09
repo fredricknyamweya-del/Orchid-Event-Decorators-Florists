@@ -455,6 +455,203 @@ a {
   text-transform: uppercase;
 }
 
+.shop-section {
+  background: var(--cream);
+}
+
+.shop-heading-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2rem;
+  margin-bottom: 2.5rem;
+}
+
+.product-tabs {
+  display: inline-flex;
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+}
+
+.product-tab {
+  position: relative;
+  min-height: 48px;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--wine-muted);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.product-tab::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--rose);
+  content: "";
+  opacity: 0;
+}
+
+.product-tab-active {
+  color: var(--wine-brown);
+}
+
+.product-tab-active::after {
+  opacity: 1;
+}
+
+.product-tab:focus-visible,
+.product-card:focus-within {
+  outline: 2px solid var(--rose);
+  outline-offset: 3px;
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.product-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #fbf8f3;
+}
+
+.product-image,
+.product-image-placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 0.84;
+}
+
+.product-image {
+  object-fit: cover;
+  background: var(--cream-deep);
+}
+
+.product-image-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 68% 32%, rgb(145 95 103 / 22%), transparent 42%),
+    linear-gradient(145deg, #efe5d9, #e5d7ca);
+  color: var(--wine-brown);
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.product-image-placeholder > span:first-child {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(1.25rem, 3vw, 2rem);
+  font-style: italic;
+}
+
+.product-image-path {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--wine-muted);
+  font-size: 0.55rem;
+}
+
+.product-card-content {
+  padding: 0.85rem;
+}
+
+.product-card-title-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.product-card-title-row h3 {
+  margin: 0;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: clamp(1.15rem, 2.5vw, 1.65rem);
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.product-price {
+  color: var(--rose);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.product-description {
+  min-height: 3rem;
+  margin: 0.7rem 0 0;
+  color: var(--wine-muted);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.product-includes {
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+.product-includes .eyebrow {
+  margin: 0;
+  color: var(--rose);
+  font-size: 0.55rem;
+}
+
+.product-includes ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1rem;
+  color: var(--wine-muted);
+  font-size: 0.65rem;
+  line-height: 1.7;
+}
+
+.delivery-tag {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  margin: 0.75rem 0;
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.5rem;
+  color: var(--wine-brown);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.product-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.product-actions .button {
+  padding-right: 0.4rem;
+  padding-left: 0.4rem;
+  font-size: 0.55rem;
+  letter-spacing: 0.08em;
+}
+
+.product-added-message {
+  min-height: 1.25rem;
+  margin: 0.5rem 0 0;
+  color: var(--whatsapp);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
 @media (min-width: 1024px) {
   .site-footer {
     margin-bottom: 0;
@@ -462,6 +659,17 @@ a {
 }
 
 @media (min-width: 640px) {
+  .shop-heading-row {
+    align-items: flex-end;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .product-tabs {
+    width: auto;
+    min-width: 19rem;
+  }
+
   .hero-content {
     padding-right: 3rem;
     padding-left: 3rem;
@@ -487,6 +695,14 @@ a {
 }
 
 @media (min-width: 1024px) {
+  .product-grid {
+    gap: 1.5rem;
+  }
+
+  .product-card-content {
+    padding: 1rem;
+  }
+
   .hero-content {
     padding-right: 4rem;
     padding-left: 4rem;
@@ -494,6 +710,18 @@ a {
 
   .hero-scroll-cue {
     right: 4rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .product-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
