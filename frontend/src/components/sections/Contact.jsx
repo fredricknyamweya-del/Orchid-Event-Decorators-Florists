@@ -107,7 +107,7 @@ function Contact() {
               </p>
             )}
             <iframe
-              className="mt-4 h-55 w-full border border-[#cdbfb2] lg:h-65"
+              className="mt-4 h-55 w-full border border-line lg:h-65"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               src="https://www.google.com/maps?q=-1.2634768,36.760336&z=15&output=embed"

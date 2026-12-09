@@ -70,7 +70,7 @@ describe("CartDrawer WhatsApp checkout", () => {
     );
     expect(checkoutUrl.searchParams.get("text")).toBe(
       [
-        "Hi O.E.P, I'd like to place an order:",
+        "Hi Orchid Event Planners, I'd like to place an order:",
         "• Classic Red Roses x 2 — KSh 9,000",
         "• Signature Bouquet x 1 — KSh 3,200",
         "Subtotal: KSh 12,200",

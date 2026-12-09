@@ -2,7 +2,6 @@ const defaultWhatsAppNumber = "254726794785";
 
 export const business = {
   name: "Orchid Event Planners",
-  shortName: "O.E.P",
   nameConfirmation: "[EDIT: confirm the final site name]",
   tagline: "Elegance in Every Event: Your Imagination, Our Creation",
   owner: "Faith Mwangi, Certified Florist, Event and Wedding Planner",
@@ -35,7 +34,7 @@ export const business = {
   location: "Dagoretti Corner, off Ngong Road, Nairobi",
   mapListingName: "OrchidzEvents",
   facebook: {
-    name: "Orchid Event Planners O.E.P",
+    name: "Facebook",
     url: "[EDIT]",
   },
   services: [
@@ -71,5 +70,5 @@ export const business = {
 };
 
 export function createWhatsAppMessage(message) {
-  return `Hi ${business.shortName}, ${message}`;
+  return `Hi ${business.name}, ${message}`;
 }
