@@ -656,6 +656,191 @@ a {
   font-weight: 600;
 }
 
+.portfolio-section {
+  background: var(--cream-deep);
+}
+
+.portfolio-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.portfolio-grid {
+  columns: 2;
+  column-gap: 0.75rem;
+}
+
+.portfolio-card {
+  position: relative;
+  break-inside: avoid;
+  margin: 0 0 0.75rem;
+  overflow: hidden;
+  background: var(--wine-soft);
+}
+
+.portfolio-image,
+.portfolio-image-placeholder {
+  display: block;
+  width: 100%;
+}
+
+.portfolio-image {
+  min-height: 13rem;
+  object-fit: cover;
+  transition: transform 400ms ease;
+}
+
+.portfolio-card:nth-child(3n + 1) .portfolio-image,
+.portfolio-card:nth-child(3n + 1) .portfolio-image-placeholder {
+  aspect-ratio: 0.78;
+}
+
+.portfolio-card:nth-child(3n + 2) .portfolio-image,
+.portfolio-card:nth-child(3n + 2) .portfolio-image-placeholder {
+  aspect-ratio: 1.1;
+}
+
+.portfolio-card:nth-child(3n) .portfolio-image,
+.portfolio-card:nth-child(3n) .portfolio-image-placeholder {
+  aspect-ratio: 0.92;
+}
+
+.portfolio-image-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 68% 32%, rgb(145 95 103 / 32%), transparent 42%),
+    linear-gradient(145deg, #70525a, #392126);
+  color: var(--cream);
+  padding: 1rem;
+  text-align: center;
+}
+
+.portfolio-image-placeholder span:first-child {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.5rem;
+  font-style: italic;
+}
+
+.portfolio-image-placeholder span:last-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.55rem;
+}
+
+.portfolio-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 2.5rem 0.75rem 0.75rem;
+  background: linear-gradient(transparent, rgb(32 19 22 / 78%));
+  color: var(--cream);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.story-section {
+  background: #fbf8f3;
+}
+
+.story-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.story-image,
+.story-image-placeholder {
+  display: block;
+  width: 100%;
+  min-height: 20rem;
+  aspect-ratio: 1.1;
+}
+
+.story-image {
+  object-fit: cover;
+  background: var(--cream-deep);
+}
+
+.story-image-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 68% 32%, rgb(145 95 103 / 25%), transparent 42%),
+    linear-gradient(145deg, #efe5d9, #d9c8bb);
+  color: var(--wine-brown);
+  padding: 1rem;
+  text-align: center;
+}
+
+.story-image-placeholder span:first-child {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 2rem;
+  font-style: italic;
+}
+
+.story-image-placeholder span:last-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--wine-muted);
+  font-size: 0.6rem;
+}
+
+.story-copy {
+  padding: 3.5rem 1.5rem;
+}
+
+.story-copy > p:not(.eyebrow) {
+  max-width: 38rem;
+  margin: 1.25rem 0 0;
+  color: var(--wine-muted);
+  font-size: 0.825rem;
+  line-height: 1.8;
+}
+
+.story-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 0;
+}
+
+.story-values > div {
+  min-width: 0;
+}
+
+.story-values span {
+  color: var(--rose);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.25rem;
+  font-style: italic;
+}
+
+.story-values p {
+  margin: 0.35rem 0 0;
+  color: var(--wine-brown);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
 .cart-drawer-layer {
   position: fixed;
   z-index: 60;
@@ -953,6 +1138,59 @@ a {
 @media (min-width: 520px) {
   .cart-drawer {
     max-width: 520px;
+  }
+}
+
+@media (min-width: 640px) {
+  .portfolio-heading {
+    align-items: flex-end;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .portfolio-grid {
+    column-gap: 1rem;
+  }
+
+  .portfolio-card {
+    margin-bottom: 1rem;
+  }
+
+  .story-copy {
+    padding: 4.5rem 3rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .portfolio-grid {
+    columns: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  .portfolio-grid {
+    column-gap: 1.5rem;
+  }
+
+  .portfolio-card {
+    margin-bottom: 1.5rem;
+  }
+
+  .story-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .story-image,
+  .story-image-placeholder {
+    height: 100%;
+    min-height: 38rem;
+    aspect-ratio: auto;
+  }
+
+  .story-copy {
+    align-self: center;
+    padding: 5rem clamp(2.5rem, 6vw, 7rem);
   }
 }
 
