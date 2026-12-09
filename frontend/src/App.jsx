@@ -9,11 +9,20 @@ import Portfolio from "./components/sections/Portfolio.jsx";
 import OurStory from "./components/sections/OurStory.jsx";
 import InquirySection from "./components/sections/InquirySection.jsx";
 import Contact from "./components/sections/Contact.jsx";
+import Reviews from "./components/sections/Reviews.jsx";
 import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 
-const trackedSections = ["home", "shop", "story", "inquiry", "contact"];
+const trackedSections = [
+  "home",
+  "shop",
+  "portfolio",
+  "story",
+  "inquiry",
+  "contact",
+  "reviews",
+];
 
 function App() {
   const activeSection = useActiveSection(trackedSections);
@@ -31,6 +40,7 @@ function App() {
           <OurStory />
           <InquirySection />
           <Contact />
+          <Reviews />
         </main>
         <Footer />
         <StickyMobileBar />

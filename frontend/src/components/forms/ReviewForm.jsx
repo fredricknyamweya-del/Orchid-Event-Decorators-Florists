@@ -1,0 +1,88 @@
+import { useState } from "react";
+import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import StarRating from "../ui/StarRating.jsx";
+
+function ReviewForm({ onClose }) {
+  const [name, setName] = useState("");
+  const [rating, setRating] = useState(0);
+  const [review, setReview] = useState("");
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const nextErrors = {};
+
+    if (name.trim().length < 2) nextErrors.name = "Please enter your name.";
+    if (rating < 1) nextErrors.rating = "Choose a star rating.";
+    if (review.trim().length < 10) {
+      nextErrors.review = "Please write at least 10 characters.";
+    }
+
+    setErrors(nextErrors);
+    setSubmitError("");
+    if (Object.keys(nextErrors).length > 0) return;
+
+    try {
+      const message = [
+        "Hi Orchid, I'd like to leave a review.",
+        `Name: ${name.trim()}`,
+        `Rating: ${rating}/5`,
+        `Review: ${review.trim()}`,
+      ].join("\n");
+      window.open(buildWhatsAppUrl(message), "_blank", "noopener,noreferrer");
+      onClose();
+    } catch (error) {
+      setSubmitError(error.message);
+    }
+  };
+
+  return (
+    <form className="review-form" noValidate onSubmit={handleSubmit}>
+      <div className="review-form-field">
+        <label htmlFor="reviewer-name">Your name</label>
+        <input
+          aria-describedby={errors.name ? "reviewer-name-error" : undefined}
+          aria-invalid={Boolean(errors.name)}
+          autoComplete="name"
+          id="reviewer-name"
+          onChange={(event) => setName(event.target.value)}
+          value={name}
+        />
+        {errors.name && <span className="field-error" id="reviewer-name-error">{errors.name}</span>}
+      </div>
+      <div className="review-form-field">
+        <span className="review-form-label" id="review-rating-label">Your rating</span>
+        <StarRating
+          interactive
+          label="Choose a rating"
+          onChange={setRating}
+          rating={rating}
+        />
+        {errors.rating && <span className="field-error">{errors.rating}</span>}
+      </div>
+      <div className="review-form-field">
+        <label htmlFor="review-text">Your review</label>
+        <textarea
+          aria-describedby={errors.review ? "review-text-error" : undefined}
+          aria-invalid={Boolean(errors.review)}
+          id="review-text"
+          maxLength={1000}
+          onChange={(event) => setReview(event.target.value)}
+          rows={5}
+          value={review}
+        />
+        {errors.review && <span className="field-error" id="review-text-error">{errors.review}</span>}
+      </div>
+      <p className="review-sample-notice">
+        [SAMPLE] Reviews are currently sent to Orchid via WhatsApp for moderation.
+      </p>
+      {submitError && <p className="form-submit-error" role="alert">{submitError}</p>}
+      <button className="button button-dark w-full" type="submit">
+        Send Review via WhatsApp
+      </button>
+    </form>
+  );
+}
+
+export default ReviewForm;
