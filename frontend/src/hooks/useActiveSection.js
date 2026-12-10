@@ -22,12 +22,16 @@ export function useActiveSection(sectionIds) {
         setActiveSection(currentSection?.id ?? sections[0].id);
       };
 
-      updateFromScrollPosition();
+      const initialUpdateId = window.setTimeout(
+        updateFromScrollPosition,
+        0,
+      );
       window.addEventListener("scroll", updateFromScrollPosition, {
         passive: true,
       });
       window.addEventListener("resize", updateFromScrollPosition);
       return () => {
+        window.clearTimeout(initialUpdateId);
         window.removeEventListener("scroll", updateFromScrollPosition);
         window.removeEventListener("resize", updateFromScrollPosition);
       };

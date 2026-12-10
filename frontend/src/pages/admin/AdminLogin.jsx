@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, DEMO_AUTH_ENABLED, TOKEN_KEY } from "../../api.js";
 
-function AdminLogin() {
+function AdminLogin({ onSignedIn }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,6 +16,7 @@ function AdminLogin() {
     try {
       const { access_token: token } = await api.login(email, password);
       window.sessionStorage.setItem(TOKEN_KEY, token);
+      onSignedIn(token);
       navigate("/admin", { replace: true });
     } catch (loginError) {
       setError(loginError.message || "Unable to sign in. Please try again.");

@@ -13,6 +13,7 @@ import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { ProductsProvider } from "./context/ProductsContext.jsx";
 import { Routes, Route } from "react-router-dom";
+import { useState } from "react";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 import AdminLogin from "./pages/admin/AdminLogin.jsx";
 import AdminLayout from "./pages/admin/AdminLayout.jsx";
@@ -54,12 +55,14 @@ function Storefront() {
 }
 
 function AdminArea() {
-  const token = window.sessionStorage.getItem("orchid-admin-token");
+  const [token, setToken] = useState(() =>
+    window.sessionStorage.getItem("orchid-admin-token"),
+  );
 
-  if (!token) return <AdminLogin />;
+  if (!token) return <AdminLogin onSignedIn={setToken} />;
 
   return (
-    <AdminLayout>
+    <AdminLayout onSignOut={() => setToken(null)}>
       <ProductsPage />
     </AdminLayout>
   );

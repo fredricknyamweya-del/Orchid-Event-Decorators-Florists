@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, TOKEN_KEY } from "../../api.js";
 
-function AdminLayout({ children }) {
+function AdminLayout({ children, onSignOut }) {
   const navigate = useNavigate();
   const [adminEmail, setAdminEmail] = useState("");
   const [authError, setAuthError] = useState("");
@@ -23,6 +23,7 @@ function AdminLayout({ children }) {
 
   function signOut() {
     window.sessionStorage.removeItem(TOKEN_KEY);
+    onSignOut();
     navigate("/admin/login", { replace: true });
   }
 

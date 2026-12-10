@@ -1,18 +1,28 @@
 /** @vitest-environment jsdom */
-import { afterEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import AdminLogin from "../pages/admin/AdminLogin.jsx";
+import App from "../App.jsx";
 
 afterEach(() => {
+  cleanup();
   window.sessionStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 describe("AdminLogin", () => {
-  it("creates a local demo session without calling the backend", async () => {
+  it("opens the dashboard immediately after a local demo sign-in", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve("[]"),
+      }),
+    );
     render(
       <MemoryRouter initialEntries={["/admin/login"]}>
-        <AdminLogin />
+        <App />
       </MemoryRouter>,
     );
 
@@ -28,9 +38,9 @@ describe("AdminLogin", () => {
       expect(window.sessionStorage.getItem("orchid-admin-token")).toBe(
         "orchid-demo:studio%40orchid.co.ke",
       );
+      expect(
+        screen.getByRole("heading", { name: "Good things, growing." }),
+      ).toBeTruthy();
     });
-    expect(
-      screen.getByText(/not secure for production/i),
-    ).toBeInTheDocument();
   });
 });
