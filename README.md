@@ -10,8 +10,13 @@ A light e-commerce website for a Nairobi florist. Customers browse bouquets and 
 - Inquiry form for custom requests
 - Customer reviews with admin approval
 - Same-day delivery logic (orders before 12:00 noon, Africa/Nairobi time)
-- Password-protected admin dashboard for managing catalogue products, prices, and images
+- Admin dashboard for managing catalogue products, prices, and images
 - Inquiry notifications to the admin by email
+
+The admin sign-in defaults to a temporary **client-side demo mode** until the
+backend is ready. It accepts any valid email address with a non-empty password
+and is not an authentication or security boundary. Do not use demo mode in
+production.
 
 ## Tech stack
 
@@ -124,6 +129,12 @@ The site runs at http://localhost:5173.
 | --- | --- |
 | `VITE_API_URL` | Backend URL, e.g. `http://localhost:8000` |
 | `VITE_WHATSAPP_NUMBER` | Business WhatsApp number in international format, e.g. `2547XXXXXXXX` |
+| `VITE_DEMO_AUTH` | Set to `false` to use backend authentication; defaults to `true` for local preview |
+
+When the backend is ready, set `VITE_DEMO_AUTH=false` in `frontend/.env` and
+restart Vite. Demo mode only stores the entered email in the current browser
+session; it never validates credentials and must not be used for a deployed
+admin dashboard.
 
 Never commit `.env` files. Only the `.env.example` files are tracked.
 

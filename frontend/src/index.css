@@ -747,6 +747,15 @@ a {
   line-height: 1.7;
 }
 
+.admin-login-content > .admin-login-demo-note {
+  margin: -1rem 0 1.5rem;
+  border-left: 2px solid #bd8a91;
+  background: #f0e9e3;
+  padding: 0.75rem 0.9rem;
+  color: #6f5559;
+  font-size: 0.75rem;
+}
+
 .admin-form,
 .admin-product-form {
   display: grid;
