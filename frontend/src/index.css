@@ -276,6 +276,27 @@ a {
   text-transform: uppercase;
 }
 
+.admin-header-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: inherit;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.admin-header-link:hover {
+  color: var(--rose);
+}
+
+.admin-header-link-compact {
+  display: none;
+}
+
 .nav-link::after {
   position: absolute;
   right: 0;
@@ -299,6 +320,7 @@ a {
 }
 
 .nav-link:focus-visible,
+.admin-header-link:focus-visible,
 .footer-link:focus-visible,
 .cart-link:focus-visible,
 .theme-toggle:focus-visible,
@@ -337,6 +359,10 @@ a {
 
 .theme-toggle:hover {
   color: var(--rose);
+}
+
+[data-theme="light"] .site-header-transparent .admin-header-link:hover {
+  color: #dfc2b2;
 }
 
 .cart-count {
@@ -1557,6 +1583,14 @@ a {
 }
 
 @media (max-width: 420px) {
+  .admin-header-link-full {
+    display: none;
+  }
+
+  .admin-header-link-compact {
+    display: inline;
+  }
+
   .admin-user > span:last-child {
     max-width: 8rem;
     overflow: hidden;

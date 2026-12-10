@@ -113,10 +113,14 @@ function Header({ activeSection }) {
           <a className="button button-dark min-h-11 px-5" href="#shop">
             Shop Now
           </a>
-          <Link className="nav-link" to="/admin/login">
+          <ThemeToggle />
+          <Link
+            aria-label="Admin sign in"
+            className="admin-header-link"
+            to="/admin/login"
+          >
             Admin sign in
           </Link>
-          <ThemeToggle />
           <button
             aria-label={`Shopping cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
             className="cart-link"
@@ -132,6 +136,14 @@ function Header({ activeSection }) {
 
         <div className="flex items-center gap-2 lg:hidden">
           <ThemeToggle />
+          <Link
+            aria-label="Admin sign in"
+            className="admin-header-link"
+            to="/admin/login"
+          >
+            <span className="admin-header-link-full">Admin sign in</span>
+            <span className="admin-header-link-compact">Sign in</span>
+          </Link>
           <button
             aria-label={`Shopping cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
             className="cart-link"
