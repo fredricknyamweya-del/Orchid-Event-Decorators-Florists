@@ -6,7 +6,7 @@ import { useProducts } from "../../context/ProductsContext.jsx";
 
 function Shop() {
   const [activeTab, setActiveTab] = useState("bouquets");
-  const { addItem, openCart } = useCart();
+  const { addItem } = useCart();
   const { products: catalog, catalogError } = useProducts();
   const products = catalog.filter((product) =>
     activeTab === "bouquets"
@@ -16,7 +16,6 @@ function Shop() {
 
   const handleAddToCart = (product) => {
     addItem(product);
-    openCart();
   };
 
   return (

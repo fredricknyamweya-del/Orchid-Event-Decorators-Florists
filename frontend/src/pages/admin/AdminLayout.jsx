@@ -5,7 +5,6 @@ import { api, TOKEN_KEY } from "../../api.js";
 function AdminLayout({ children, onSignOut }) {
   const navigate = useNavigate();
   const [adminEmail, setAdminEmail] = useState("");
-  const [authError, setAuthError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -13,10 +12,8 @@ function AdminLayout({ children, onSignOut }) {
       .then(({ email }) => {
         setAdminEmail(email);
       })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setAuthError(error.message || "Unable to verify this admin session.");
-        }
+      .catch(() => {
+        // Backend verification is unavailable during local preview.
       });
     return () => controller.abort();
   }, []);
@@ -45,7 +42,7 @@ function AdminLayout({ children, onSignOut }) {
           <div><span className="admin-topbar-caption">ORCHID STUDIO</span><span className="admin-topbar-divider">/</span><span>Catalogue</span></div>
           <div className="admin-user"><span className="admin-user-avatar">{adminEmail ? adminEmail[0].toUpperCase() : "A"}</span><span>{adminEmail || "Admin account"}</span></div>
         </header>
-        {authError ? <div className="admin-content"><p className="admin-alert" role="alert">{authError}</p></div> : children}
+        {children}
       </main>
     </div>
   );

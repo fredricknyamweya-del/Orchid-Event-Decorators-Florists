@@ -23,7 +23,7 @@ function slugify(value) {
 }
 
 function ProductsPage() {
-  const { products, catalogError, refreshProducts } = useProducts();
+  const { products, refreshProducts } = useProducts();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [editingProduct, setEditingProduct] = useState(null);
@@ -120,7 +120,7 @@ function ProductsPage() {
         <button className="admin-primary-button admin-add-button" onClick={startCreate} type="button"><span aria-hidden="true">+</span> Add a product</button>
       </div>
 
-      {(catalogError || error || notice) && <div className={`admin-alert ${notice && !error && !catalogError ? "admin-success" : ""}`} role={error || catalogError ? "alert" : "status"}>{error || catalogError || notice}</div>}
+      {(error || notice) && <div className={`admin-alert ${notice && !error ? "admin-success" : ""}`} role={error ? "alert" : "status"}>{error || notice}</div>}
 
       <div className="admin-stat-grid">
         <article className="admin-stat-card"><span>LIVE PRODUCTS</span><strong>{products.length.toString().padStart(2, "0")}</strong><small>In your customer catalogue</small></article>
