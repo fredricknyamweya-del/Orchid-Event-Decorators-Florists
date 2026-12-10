@@ -15,25 +15,14 @@ function readInitialPreferences() {
     console.warn("Unable to read the saved theme preference.", error);
   }
 
-  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-
   return {
-    theme:
-      savedTheme ??
-      document.documentElement.dataset.theme ??
-      systemTheme,
-    followsSystem: savedTheme === null,
+    theme: savedTheme ?? document.documentElement.dataset.theme ?? "light",
   };
 }
 
 export function ThemeProvider({ children }) {
   const [initialPreferences] = useState(readInitialPreferences);
   const [theme, setThemeState] = useState(initialPreferences.theme);
-  const [followsSystem, setFollowsSystem] = useState(
-    initialPreferences.followsSystem,
-  );
 
   useEffect(() => {
     const root = document.documentElement;
@@ -43,25 +32,12 @@ export function ThemeProvider({ children }) {
       ?.setAttribute("content", theme === "dark" ? "#1a0f11" : "#f6f0e7");
   }, [theme]);
 
-  useEffect(() => {
-    if (!followsSystem) return undefined;
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const updateSystemTheme = (event) => {
-      setThemeState(event.matches ? "dark" : "light");
-    };
-
-    mediaQuery.addEventListener("change", updateSystemTheme);
-    return () => mediaQuery.removeEventListener("change", updateSystemTheme);
-  }, [followsSystem]);
-
   const setTheme = useCallback((nextTheme) => {
     if (nextTheme !== "light" && nextTheme !== "dark") {
       throw new Error(`Unsupported theme: ${nextTheme}`);
     }
 
     setThemeState(nextTheme);
-    setFollowsSystem(false);
 
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
