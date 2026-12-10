@@ -19,13 +19,18 @@ async function request(path, options = {}) {
   try {
     response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   } catch (error) {
-    if (error.name === "AbortError") throw error;
+    if (error?.name === "AbortError") throw error;
     throw new Error(
       `Could not connect to the server at ${API_BASE_URL}. Check that the backend is running and try again.`,
     );
   }
 
-  const responseText = response.status === 204 ? "" : await response.text();
+  let responseText = "";
+  try {
+    if (response.status !== 204) responseText = await response.text();
+  } catch {
+    throw new Error("The server response could not be read. Please try again.");
+  }
   let body = null;
   if (responseText) {
     try {
@@ -85,7 +90,13 @@ export const api = {
     }
     return request("/api/auth/me", options);
   },
-  products: (options) => request("/api/products", options),
+  products: async (options) => {
+    const products = await request("/api/products", options);
+    if (!Array.isArray(products)) {
+      throw new Error("The server returned an invalid product catalogue.");
+    }
+    return products;
+  },
   createProduct: (product) =>
     request("/api/products", { method: "POST", body: JSON.stringify(product) }),
   updateProduct: (id, product) =>
