@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 
 function MobileMenu({
   activeSection,
@@ -53,6 +54,13 @@ function MobileMenu({
         >
           WhatsApp
         </a>
+        <Link
+          className="mobile-menu-link mt-3"
+          onClick={onClose}
+          to="/admin/login"
+        >
+          Admin sign in
+        </Link>
       </nav>
     </div>
   );

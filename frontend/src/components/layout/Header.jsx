@@ -3,6 +3,7 @@ import { business, createWhatsAppMessage } from "../../data/business.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 import { useCart } from "../../context/CartContext.jsx";
 import { useTheme } from "../../context/ThemeContext.jsx";
+import { Link } from "react-router-dom";
 import Logo from "./Logo.jsx";
 import MobileMenu from "./MobileMenu.jsx";
 
@@ -112,6 +113,9 @@ function Header({ activeSection }) {
           <a className="button button-dark min-h-11 px-5" href="#shop">
             Shop Now
           </a>
+          <Link className="nav-link" to="/admin/login">
+            Admin sign in
+          </Link>
           <ThemeToggle />
           <button
             aria-label={`Shopping cart, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}
