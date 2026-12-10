@@ -11,7 +11,8 @@ afterEach(() => {
 });
 
 describe("AdminLogin", () => {
-  it("opens the dashboard immediately after a local demo sign-in", async () => {
+  it("opens the dashboard immediately after a local demo sign-in without opening WhatsApp", async () => {
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -42,5 +43,6 @@ describe("AdminLogin", () => {
         screen.getByRole("heading", { name: "Good things, growing." }),
       ).toBeTruthy();
     });
+    expect(openSpy).not.toHaveBeenCalled();
   });
 });

@@ -114,6 +114,7 @@ function InquiryForm() {
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
   const [success, setSuccess] = useState(false);
+  const [whatsappUrl, setWhatsappUrl] = useState("");
   const [whatsappError, setWhatsappError] = useState("");
 
   const handleChange = (event) => {
@@ -121,6 +122,7 @@ function InquiryForm() {
     setForm((currentForm) => ({ ...currentForm, [name]: value }));
     setErrors((currentErrors) => ({ ...currentErrors, [name]: "" }));
     setSuccess(false);
+    setWhatsappUrl("");
     setWhatsappError("");
   };
 
@@ -129,14 +131,14 @@ function InquiryForm() {
     const validationErrors = validateForm(form);
     setErrors(validationErrors);
     setSuccess(false);
+    setWhatsappUrl("");
     setWhatsappError("");
 
     if (Object.keys(validationErrors).length > 0) return;
 
     // TODO: Replace the WhatsApp handoff with a backend inquiry API when one is available.
     try {
-      const whatsappUrl = buildWhatsAppUrl(buildInquiryMessage(form));
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+      setWhatsappUrl(buildWhatsAppUrl(buildInquiryMessage(form)));
       setSuccess(true);
     } catch (error) {
       setWhatsappError(error.message);
@@ -156,12 +158,23 @@ function InquiryForm() {
         <div aria-live="polite" className="inquiry-success" role="status">
           <p className="eyebrow">Inquiry prepared</p>
           <h3>Thank you, {form.name.trim()}.</h3>
-          <p>Your inquiry has been opened in WhatsApp. We look forward to hearing from you.</p>
+          <p>Your inquiry is ready. Open WhatsApp when you are ready to send it.</p>
+          {whatsappUrl && (
+            <a
+              className="button button-whatsapp mt-5"
+              href={whatsappUrl}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Open WhatsApp
+            </a>
+          )}
           <button
             className="button button-light mt-5"
             onClick={() => {
               setForm(initialForm);
               setSuccess(false);
+              setWhatsappUrl("");
             }}
             type="button"
           >

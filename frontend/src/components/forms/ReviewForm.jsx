@@ -9,6 +9,7 @@ function ReviewForm({ onClose }) {
   const [review, setReview] = useState("");
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
+  const [whatsappUrl, setWhatsappUrl] = useState("");
 
   const handleRatingChange = (nextRating) => {
     setRating(nextRating);
@@ -27,6 +28,7 @@ function ReviewForm({ onClose }) {
 
     setErrors(nextErrors);
     setSubmitError("");
+    setWhatsappUrl("");
     if (Object.keys(nextErrors).length > 0) return;
 
     try {
@@ -36,12 +38,34 @@ function ReviewForm({ onClose }) {
         `Rating: ${rating}/5`,
         `Review: ${review.trim()}`,
       ].join("\n");
-      window.open(buildWhatsAppUrl(message), "_blank", "noopener,noreferrer");
-      onClose();
+      setWhatsappUrl(buildWhatsAppUrl(message));
     } catch (error) {
       setSubmitError(error.message);
     }
   };
+
+  if (whatsappUrl) {
+    return (
+      <div className="review-form" aria-live="polite" role="status">
+        <p className="review-follow-up-note">Your review is ready. Open WhatsApp when you are ready to send it.</p>
+        <a
+          className="button button-whatsapp w-full"
+          href={whatsappUrl}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          Open WhatsApp
+        </a>
+        <button
+          className="button button-dark w-full mt-3"
+          onClick={onClose}
+          type="button"
+        >
+          Close
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form className="review-form" noValidate onSubmit={handleSubmit}>
