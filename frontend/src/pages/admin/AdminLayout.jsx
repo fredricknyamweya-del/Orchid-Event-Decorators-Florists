@@ -1,28 +1,29 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, TOKEN_KEY } from "../../api.js";
 
 function AdminLayout({ children }) {
+  const navigate = useNavigate();
   const [adminEmail, setAdminEmail] = useState("");
   const [authError, setAuthError] = useState("");
 
   useEffect(() => {
-    let active = true;
-    api.currentAdmin()
+    const controller = new AbortController();
+    api.currentAdmin({ signal: controller.signal })
       .then(({ email }) => {
-        if (active) setAdminEmail(email);
+        setAdminEmail(email);
       })
       .catch((error) => {
-        if (active) setAuthError(error.message);
+        if (!controller.signal.aborted) {
+          setAuthError(error.message || "Unable to verify this admin session.");
+        }
       });
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, []);
 
   function signOut() {
     window.sessionStorage.removeItem(TOKEN_KEY);
-    window.location.assign("/admin/login");
+    navigate("/admin/login", { replace: true });
   }
 
   return (

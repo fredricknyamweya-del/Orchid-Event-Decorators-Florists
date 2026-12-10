@@ -2,13 +2,36 @@ import { useEffect, useState } from "react";
 
 export function useActiveSection(sectionIds) {
   const [activeSection, setActiveSection] = useState(sectionIds[0] ?? "");
+  const sectionKey = sectionIds.join("\u0000");
 
   useEffect(() => {
-    const sections = sectionIds
+    const sections = sectionKey
+      .split("\u0000")
+      .filter(Boolean)
       .map((id) => document.getElementById(id))
       .filter(Boolean);
 
     if (!sections.length) return undefined;
+
+    if (typeof IntersectionObserver !== "function") {
+      const updateFromScrollPosition = () => {
+        const activationPoint = window.innerHeight * 0.35;
+        const currentSection = sections
+          .filter((section) => section.getBoundingClientRect().top <= activationPoint)
+          .at(-1);
+        setActiveSection(currentSection?.id ?? sections[0].id);
+      };
+
+      updateFromScrollPosition();
+      window.addEventListener("scroll", updateFromScrollPosition, {
+        passive: true,
+      });
+      window.addEventListener("resize", updateFromScrollPosition);
+      return () => {
+        window.removeEventListener("scroll", updateFromScrollPosition);
+        window.removeEventListener("resize", updateFromScrollPosition);
+      };
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -28,7 +51,7 @@ export function useActiveSection(sectionIds) {
 
     sections.forEach((section) => observer.observe(section));
     return () => observer.disconnect();
-  }, [sectionIds]);
+  }, [sectionKey]);
 
   return activeSection;
 }

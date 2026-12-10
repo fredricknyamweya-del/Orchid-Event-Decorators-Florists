@@ -7,7 +7,7 @@ import { useProducts } from "../../context/ProductsContext.jsx";
 function Shop() {
   const [activeTab, setActiveTab] = useState("bouquets");
   const { addItem, openCart } = useCart();
-  const { products: catalog } = useProducts();
+  const { products: catalog, catalogError } = useProducts();
   const products = catalog.filter((product) =>
     activeTab === "bouquets"
       ? product.category === "bouquet"
@@ -45,6 +45,12 @@ function Shop() {
           role="tabpanel"
           tabIndex={0}
         >
+          {catalogError && (
+            <p className="col-span-full text-center text-sm text-wine-muted" role="status">
+              The live catalogue is unavailable. Showing the saved sample
+              products instead.
+            </p>
+          )}
           {products.map((product) => (
             <ProductCard
               key={product.id}

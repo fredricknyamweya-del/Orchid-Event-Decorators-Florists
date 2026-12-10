@@ -5,7 +5,7 @@ import { business, createWhatsAppMessage } from "../../data/business.js";
 import { productImageUrl } from "../../api.js";
 
 function ProductCard({ product, onAddToCart }) {
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedImage, setFailedImage] = useState(null);
   const [wasAdded, setWasAdded] = useState(false);
   const whatsappMessage = createWhatsAppMessage(
     `I'd like to order: ${product.name} (${formatCurrency(product.price)}). Delivery area: ____ .`,
@@ -28,7 +28,7 @@ function ProductCard({ product, onAddToCart }) {
 
   return (
     <article className="product-card">
-      {imageFailed ? (
+      {failedImage !== null && failedImage === product.image ? (
         <div
           aria-label={`${product.name} image placeholder. Add ${product.image} to frontend/public.`}
           className="product-image-placeholder"
@@ -42,7 +42,7 @@ function ProductCard({ product, onAddToCart }) {
           alt={`${product.name} floral arrangement`}
           className="product-image"
           loading="lazy"
-          onError={() => setImageFailed(true)}
+          onError={() => setFailedImage(product.image)}
           src={productImageUrl(product.image)}
         />
       )}

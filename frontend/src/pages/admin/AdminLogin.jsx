@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { api, TOKEN_KEY } from "../../api.js";
+import { Link, useNavigate } from "react-router-dom";
+import { api, DEMO_AUTH_ENABLED, TOKEN_KEY } from "../../api.js";
 
 function AdminLogin() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -15,9 +16,9 @@ function AdminLogin() {
     try {
       const { access_token: token } = await api.login(email, password);
       window.sessionStorage.setItem(TOKEN_KEY, token);
-      window.location.assign("/admin");
+      navigate("/admin", { replace: true });
     } catch (loginError) {
-      setError(loginError.message);
+      setError(loginError.message || "Unable to sign in. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -39,6 +40,13 @@ function AdminLogin() {
           <span className="admin-overline">PRIVATE ADMIN ACCESS</span>
           <h1>Welcome back.</h1>
           <p>Sign in to manage your products, prices, and catalogue imagery.</p>
+          {DEMO_AUTH_ENABLED && (
+            <p className="admin-login-demo-note" role="note">
+              Demo access is enabled while the backend is being completed. Use
+              any valid email address and a non-empty password. This sign-in is
+              for local preview only and is not secure for production.
+            </p>
+          )}
           <form className="admin-form" onSubmit={handleSubmit}>
             <label>
               Email address

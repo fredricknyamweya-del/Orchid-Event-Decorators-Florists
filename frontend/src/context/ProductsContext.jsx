@@ -19,22 +19,28 @@ export function ProductsProvider({ children }) {
   const [products, setProducts] = useState(fallbackProducts);
   const [catalogError, setCatalogError] = useState("");
 
-  const refreshProducts = useCallback(async () => {
+  const refreshProducts = useCallback(async (options) => {
     try {
-      const result = await api.products();
+      const result = await api.products(options);
       setProducts(result);
       setCatalogError("");
       return result;
     } catch (error) {
-      setCatalogError(error.message);
+      if (!options?.signal?.aborted) {
+        setCatalogError(error.message || "Could not load the product catalogue.");
+      }
       throw error;
     }
   }, []);
 
   useEffect(() => {
-    refreshProducts().catch((error) => {
-      console.error("Could not load the saved product catalogue.", error);
+    const controller = new AbortController();
+    refreshProducts({ signal: controller.signal }).catch((error) => {
+      if (!controller.signal.aborted) {
+        setCatalogError(error.message || "Could not load the product catalogue.");
+      }
     });
+    return () => controller.abort();
   }, [refreshProducts]);
 
   const value = useMemo(
