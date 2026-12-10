@@ -16,7 +16,13 @@ function ScrollLockToggle({ label }) {
 }
 
 function ActiveSectionProbe() {
-  return <p>{useActiveSection(["first-section", "second-section"])}</p>;
+  return (
+    <>
+      <p>{useActiveSection(["first-section", "second-section"])}</p>
+      <section id="first-section" />
+      <section id="second-section" />
+    </>
+  );
 }
 
 afterEach(() => {
@@ -44,23 +50,17 @@ describe("frontend hooks", () => {
 
   it("tracks the active section when IntersectionObserver is unavailable", async () => {
     vi.stubGlobal("IntersectionObserver", undefined);
-    const firstSection = document.createElement("section");
-    firstSection.id = "first-section";
-    const secondSection = document.createElement("section");
-    secondSection.id = "second-section";
     let firstTop = 100;
     let secondTop = 500;
-    firstSection.getBoundingClientRect = () => ({ top: firstTop });
-    secondSection.getBoundingClientRect = () => ({ top: secondTop });
     vi.stubGlobal("innerHeight", 800);
 
-    render(
-      <>
-        <ActiveSectionProbe />
-        {firstSection}
-        {secondSection}
-      </>,
-    );
+    render(<ActiveSectionProbe />);
+    document.getElementById("first-section").getBoundingClientRect = () => ({
+      top: firstTop,
+    });
+    document.getElementById("second-section").getBoundingClientRect = () => ({
+      top: secondTop,
+    });
     await waitFor(() => {
       expect(screen.getByText("first-section")).toBeTruthy();
     });
