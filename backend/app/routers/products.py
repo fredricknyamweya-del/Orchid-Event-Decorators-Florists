@@ -140,7 +140,7 @@ def product_validation_error(details):
 @products_bp.get("")
 def list_products():
     with SessionLocal() as db:
-        records = db.scalars(select(Product).order_by(Product.category, Product.name)).all()
+        records = db.scalars(select(Product).order_by(Product.created_at, Product.id)).all()
         return jsonify([product_dict(record) for record in records])
 
 
@@ -169,33 +169,45 @@ def upload_image():
 @products_bp.post("")
 @require_admin
 def create_product():
-    product, error = validate_product(request.get_json(silent=True))
-    if error:
-        return jsonify(detail=error), 422
+    product, errors = validate_product(request.get_json(silent=True))
+    if errors:
+        return product_validation_error(errors)
 
     with SessionLocal() as db:
         if db.get(Product, product["id"]):
             return jsonify(detail="A product with this ID already exists."), 409
         record = Product(**product)
         db.add(record)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            return jsonify(detail="A product with this ID already exists."), 409
         db.refresh(record)
-        return jsonify(product_dict(record)), 201
+        response = jsonify(product_dict(record))
+        response.status_code = 201
+        response.headers["Location"] = url_for(
+            "products.update_product", product_id=record.id
+        )
+        return response
 
 
 @products_bp.put("/<product_id>")
 @require_admin
 def update_product(product_id: str):
-    product, error = validate_product(request.get_json(silent=True))
-    if error:
-        return jsonify(detail=error), 422
-    if product_id != product["id"]:
-        return jsonify(detail="Product ID cannot be changed."), 400
-
     with SessionLocal() as db:
         record = db.get(Product, product_id)
         if not record:
             return jsonify(detail="Product not found."), 404
+
+        product, errors = validate_product(request.get_json(silent=True))
+        if errors:
+            return product_validation_error(errors)
+        if product_id != product["id"]:
+            return product_validation_error(
+                [{"field": "id", "message": "Product ID cannot be changed."}]
+            )
+
         for key, value in product.items():
             setattr(record, key, value)
         db.commit()
