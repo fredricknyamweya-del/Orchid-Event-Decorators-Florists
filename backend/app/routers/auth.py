@@ -1,32 +1,18 @@
-from datetime import datetime, timedelta, timezone
 import hmac
 import re
 
 import bcrypt
-import jwt
 from flask import Blueprint, jsonify, request
 
-from app.core.config import ADMIN_EMAIL, ADMIN_PASSWORD_HASH, SECRET_KEY
+from app.core.config import ADMIN_EMAIL, ADMIN_PASSWORD_HASH
+from app.core.rate_limit import login_rate_limit
+from app.core.security import create_access_token, require_admin
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 
-def require_admin() -> str:
-    authorization = request.headers.get("Authorization", "")
-    scheme, separator, token = authorization.partition(" ")
-    if not separator or scheme.lower() != "bearer" or not token:
-        return (jsonify(detail="Sign in required."), 401)
-    try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-        subject = payload.get("sub")
-        if subject != ADMIN_EMAIL:
-            raise ValueError("Invalid token subject")
-        return subject
-    except (jwt.PyJWTError, ValueError):
-        return (jsonify(detail="Session expired. Sign in again."), 401)
-
-
 @auth_bp.post("/login")
+@login_rate_limit
 def login():
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
@@ -39,7 +25,7 @@ def login():
     if not isinstance(password, str):
         return jsonify(detail="A password is required."), 422
 
-    email_matches = hmac.compare_digest(email.lower(), ADMIN_EMAIL.lower())
+    email_matches = hmac.compare_digest(email.casefold(), ADMIN_EMAIL.casefold())
     try:
         password_matches = bcrypt.checkpw(
             password.encode("utf-8"), ADMIN_PASSWORD_HASH.encode("utf-8")
@@ -50,20 +36,11 @@ def login():
     if not email_matches or not password_matches:
         return jsonify(detail="The email or password is incorrect."), 401
 
-    token = jwt.encode(
-        {
-            "sub": ADMIN_EMAIL,
-            "exp": datetime.now(timezone.utc) + timedelta(hours=8),
-        },
-        SECRET_KEY,
-        algorithm="HS256",
-    )
+    token = create_access_token(ADMIN_EMAIL)
     return jsonify(access_token=token, token_type="bearer")
 
 
 @auth_bp.get("/me")
+@require_admin
 def current_admin():
-    admin = require_admin()
-    if isinstance(admin, tuple):
-        return admin
-    return jsonify(email=admin)
+    return jsonify(email=ADMIN_EMAIL)

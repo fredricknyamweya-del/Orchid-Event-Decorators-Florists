@@ -7,8 +7,8 @@ from sqlalchemy import select
 
 from app.core.config import UPLOAD_DIR
 from app.core.database import SessionLocal
+from app.core.security import require_admin
 from app.models.product import Product
-from app.routers.auth import require_admin
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
 IMAGE_TYPES = {
@@ -18,13 +18,6 @@ IMAGE_TYPES = {
     "image/gif": ".gif",
 }
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
-
-
-def require_admin_request():
-    admin = require_admin()
-    if isinstance(admin, tuple):
-        return None, admin
-    return admin, None
 
 
 def product_dict(record: Product) -> dict:
@@ -86,11 +79,8 @@ def list_products():
 
 
 @products_bp.post("/images")
+@require_admin
 def upload_image():
-    _, auth_error = require_admin_request()
-    if auth_error:
-        return auth_error
-
     image = request.files.get("image")
     if image is None:
         return jsonify(detail="An image file is required."), 422
@@ -111,11 +101,8 @@ def upload_image():
 
 
 @products_bp.post("")
+@require_admin
 def create_product():
-    _, auth_error = require_admin_request()
-    if auth_error:
-        return auth_error
-
     product, error = validate_product(request.get_json(silent=True))
     if error:
         return jsonify(detail=error), 422
@@ -131,11 +118,8 @@ def create_product():
 
 
 @products_bp.put("/<product_id>")
+@require_admin
 def update_product(product_id: str):
-    _, auth_error = require_admin_request()
-    if auth_error:
-        return auth_error
-
     product, error = validate_product(request.get_json(silent=True))
     if error:
         return jsonify(detail=error), 422
@@ -154,11 +138,8 @@ def update_product(product_id: str):
 
 
 @products_bp.delete("/<product_id>")
+@require_admin
 def delete_product(product_id: str):
-    _, auth_error = require_admin_request()
-    if auth_error:
-        return auth_error
-
     with SessionLocal() as db:
         record = db.get(Product, product_id)
         if not record:
