@@ -1,0 +1,307 @@
+# API Documentation
+
+The Orchid API is implemented with Flask and SQLAlchemy. It provides admin authentication, product catalogue management, product image uploads, a health check, and static upload delivery.
+
+## Base URL
+
+- Local development: `http://localhost:8000`
+- Render: use the public HTTPS URL of the Web Service, for example `https://orchid-api.onrender.com`
+
+The frontend reads `VITE_API_URL` and defaults to `http://localhost:8000`. Do not add a trailing slash to `VITE_API_URL`.
+
+## Authentication
+
+Protected endpoints require a bearer token:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+The frontend stores the token in `sessionStorage` under `orchid-admin-token`. The demo authentication mode does not call the backend and must remain disabled in production.
+
+Set `VITE_DEMO_AUTH=false` in the frontend environment to use the API-backed login.
+
+## Health
+
+### `GET /health`
+
+Returns the API process health status.
+
+Response: `200 OK`
+
+```json
+{
+  "status": "ok"
+}
+```
+
+## Admin Authentication
+
+### `POST /api/auth/login`
+
+Authenticates the one configured admin account and returns an HS256 JWT valid for eight hours.
+
+Request:
+
+```http
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "admin@example.com",
+  "password": "your-password"
+}
+```
+
+Response: `200 OK`
+
+```json
+{
+  "access_token": "<jwt>",
+  "token_type": "bearer"
+}
+```
+
+Errors:
+
+| Status | Meaning |
+| --- | --- |
+| `422` | Missing JSON body, invalid email, or missing password |
+| `401` | Incorrect email or password |
+
+### `GET /api/auth/me`
+
+Returns the authenticated admin subject.
+
+Authentication: required.
+
+Response: `200 OK`
+
+```json
+{
+  "email": "admin@example.com"
+}
+```
+
+Errors:
+
+| Status | Meaning |
+| --- | --- |
+| `401` | Missing, malformed, expired, or invalid bearer token |
+
+## Products
+
+### Product Object
+
+```json
+{
+  "id": "classic-red-roses",
+  "name": "Classic Red Roses",
+  "category": "bouquet",
+  "price": 4500,
+  "image": "/images/bouquets/classic-red-roses.jpg",
+  "description": "A timeless gathering of richly coloured red roses.",
+  "includes": null
+}
+```
+
+| Field | Type | Rules |
+| --- | --- | --- |
+| `id` | string | Required; lowercase slug, 2-80 characters |
+| `name` | string | Required; 2-120 characters |
+| `category` | string | Required; `bouquet` or `package` |
+| `price` | integer | Required; 0-10,000,000; booleans are rejected |
+| `image` | string | Required; 1-500 characters; may be an upload or `/images/...` path |
+| `description` | string | Required; 2-500 characters |
+| `includes` | array or `null` | Optional; maximum 12 strings |
+
+### `GET /api/products`
+
+Lists all products, ordered by category and name.
+
+Authentication: not required.
+
+Response: `200 OK`
+
+```json
+[
+  {
+    "id": "classic-red-roses",
+    "name": "Classic Red Roses",
+    "category": "bouquet",
+    "price": 4500,
+    "image": "/images/bouquets/classic-red-roses.jpg",
+    "description": "A timeless gathering of richly coloured red roses.",
+    "includes": null
+  }
+]
+```
+
+### `POST /api/products`
+
+Creates a product.
+
+Authentication: required.
+
+Request:
+
+```http
+Content-Type: application/json
+```
+
+```json
+{
+  "id": "celebration-box",
+  "name": "Celebration Box",
+  "category": "package",
+  "price": 9500,
+  "image": "/uploads/example-image.jpg",
+  "description": "A joyful gift set made for a special celebration.",
+  "includes": ["Signature bouquet", "Gift box", "Handwritten message card"]
+}
+```
+
+Response: `201 Created` with the created product object.
+
+Errors:
+
+| Status | Meaning |
+| --- | --- |
+| `401` | Missing or invalid bearer token |
+| `422` | Invalid JSON or product field |
+| `409` | A product with the supplied ID already exists |
+
+### `PUT /api/products/{product_id}`
+
+Updates an existing product. The `id` in the JSON body must match `{product_id}`; product IDs cannot be changed.
+
+Authentication: required.
+
+Request: the complete `Product` object as JSON.
+
+Response: `200 OK` with the updated product object.
+
+Errors:
+
+| Status | Meaning |
+| --- | --- |
+| `400` | URL ID differs from the body ID |
+| `401` | Missing or invalid bearer token |
+| `404` | Product not found |
+| `422` | Invalid JSON or product field |
+
+### `DELETE /api/products/{product_id}`
+
+Deletes a product.
+
+Authentication: required.
+
+Response: `204 No Content` with an empty body.
+
+Errors:
+
+| Status | Meaning |
+| --- | --- |
+| `401` | Missing or invalid bearer token |
+| `404` | Product not found |
+
+## Product Images
+
+### `POST /api/products/images`
+
+Uploads one product image and stores it in `UPLOAD_DIR`.
+
+Authentication: required.
+
+Request:
+
+```http
+Content-Type: multipart/form-data
+```
+
+Form field: `image`
+
+Accepted MIME types:
+
+- `image/jpeg`
+- `image/png`
+- `image/webp`
+- `image/gif`
+
+Maximum size: 5 MB.
+
+Response: `200 OK`
+
+```json
+{
+  "image": "/uploads/<generated-uuid>.<extension>"
+}
+```
+
+Use this response path as the product `image` field.
+
+Errors:
+
+| Status | Meaning |
+| --- | --- |
+| `401` | Missing or invalid bearer token |
+| `413` | Image is empty or exceeds 5 MB |
+| `415` | Unsupported MIME type |
+| `422` | `image` multipart field is missing |
+
+## Uploaded Files
+
+### `GET /uploads/<filename>`
+
+Serves an uploaded image directly from `UPLOAD_DIR`.
+
+Authentication: not required.
+
+Example:
+
+```text
+https://orchid-api.onrender.com/uploads/8f0f...png
+```
+
+## CORS
+
+The API allows a single configured `FRONTEND_ORIGIN` and sends CORS headers for credentials and these methods and headers:
+
+- Methods: `GET`, `POST`, `PUT`, `DELETE`
+- Headers: `Authorization`, `Content-Type`
+- Credentials: enabled
+
+Set `FRONTEND_ORIGIN` to the exact public frontend origin, for example `https://orchid.onrender.com`, without a trailing slash. If frontend and API are served by the same Render Web Service, the origin should be that Web Service URL.
+
+## Error Format
+
+Most API errors return a JSON detail value:
+
+```json
+{
+  "detail": "Sign in required."
+}
+```
+
+Flask may return an HTML response for unhandled route or server errors. Clients should treat non-`2xx` responses as failures and use `detail` when it is a string.
+
+## Local cURL Examples
+
+```bash
+curl http://localhost:8000/health
+curl http://localhost:8000/api/products
+
+curl -X POST http://localhost:8000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@example.com","password":"your-password"}'
+
+curl -X POST http://localhost:8000/api/products/images \
+  -H 'Authorization: Bearer <access_token>' \
+  -F 'image=@/absolute/path/to/image.jpg'
+
+curl -X POST http://localhost:8000/api/products \
+  -H 'Authorization: Bearer <access_token>' \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"sample-bouquet","name":"Sample Bouquet","category":"bouquet","price":4000,"image":"/uploads/example.jpg","description":"A sample bouquet.","includes":null}'
+```

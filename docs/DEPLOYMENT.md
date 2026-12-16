@@ -1,0 +1,228 @@
+# Deployment on Render
+
+This document describes the recommended Render deployment for the full Orchid application. It uses one Render Web Service for the React build and the Flask API, which keeps API calls and uploaded-image URLs on the same public origin.
+
+## Architecture
+
+```text
+Browser
+  -> https://<service>.onrender.com
+       -> React SPA from frontend/dist
+       -> /api/* handled by Flask
+       -> /uploads/* handled by Flask
+       -> PostgreSQL database
+       -> optional persistent disk for uploads
+```
+
+The Flask application also serves `frontend/dist` and provides the SPA fallback for client-side routes such as `/admin`.
+
+## Prerequisites
+
+- A GitHub repository containing this project
+- A Render account
+- A hosted PostgreSQL database
+- The generated bcrypt hash for the one admin account
+- A strong random value for `SECRET_KEY`
+
+Generate the password hash locally:
+
+```bash
+python -c "import bcrypt; print(bcrypt.hashpw(b'your-password'.encode(), bcrypt.gensalt()).decode())"
+```
+
+Keep the plain-text password out of source control and environment files checked into Git.
+
+## 1. Create PostgreSQL
+
+Create a PostgreSQL database in Render or use a hosted PostgreSQL provider.
+
+Copy the internal or external database connection URL into `DATABASE_URL`. To use psycopg with SQLAlchemy, use a URL beginning with:
+
+```text
+postgresql+psycopg://...
+```
+
+For a database URL beginning with `postgresql://`, change the prefix to `postgresql+psycopg://`. Do not commit the database credentials.
+
+## 2. Create the Render Web Service
+
+In the Render dashboard:
+
+1. Select **New > Web Service**.
+2. Connect the GitHub repository.
+3. Use the repository root as the root directory.
+4. Select **Python** as the environment.
+5. Set the build and start commands below.
+
+### Build command
+
+```bash
+cd frontend && npm ci && npm run build && cd ../backend && pip install -r requirements.txt
+```
+
+Render must use Node.js 20 or newer. Set `NODE_VERSION=20` in the service environment if Render does not select a suitable Node version automatically.
+
+### Start command
+
+```bash
+cd backend && gunicorn --bind 0.0.0.0:$PORT app.main:app
+```
+
+The start command requires `gunicorn` in `backend/requirements.txt`.
+
+## 3. Configure Backend Environment Variables
+
+Add these environment variables in the Render Web Service:
+
+| Variable | Required | Example / value |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | `postgresql+psycopg://user:password@host/database` |
+| `SECRET_KEY` | Yes | A long random string |
+| `ADMIN_EMAIL` | Yes | `admin@example.com` |
+| `ADMIN_PASSWORD_HASH` | Yes | Output of the bcrypt command above |
+| `FRONTEND_ORIGIN` | Yes | `https://<service>.onrender.com` |
+| `UPLOAD_DIR` | Recommended | `/var/data/uploads` when a disk is attached |
+
+Generate `SECRET_KEY` locally if needed:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Do not set `FRONTEND_ORIGIN` to `http://localhost:5173` on the hosted service. Set it to the exact public HTTPS origin of the deployed service. Do not include a trailing slash.
+
+## 4. Build the Frontend for the Same Origin
+
+For the combined deployment, set these frontend build variables in Render:
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `VITE_DEMO_AUTH` | Yes | `false` |
+| `VITE_API_URL` | No for same origin | Leave empty or set to the public service origin |
+| `VITE_WHATSAPP_NUMBER` | No | International WhatsApp digits, such as `254726794785` |
+
+If `VITE_API_URL` is empty, the frontend defaults to `http://localhost:8000`, which is not a valid production default. Set it to the public service origin, for example:
+
+```text
+VITE_API_URL=https://<service>.onrender.com
+VITE_DEMO_AUTH=false
+VITE_WHATSAPP_NUMBER=254726794785
+```
+
+Vite variables are compiled into the frontend build, so redeploy after changing them.
+
+## 5. Initialize the Database
+
+The Flask app calls `create_all()` at startup, but migrations should still be run for schema changes and repeatable deployment.
+
+Run this as a Render pre-deploy/one-off command when migrations are available:
+
+```bash
+cd backend && alembic upgrade head
+```
+
+Because this repository has no migration revisions yet, the initial application startup can create the `products` table. Seed it once after deployment:
+
+```bash
+cd backend && python scripts/seed.py
+```
+
+Seed behavior is idempotent: it adds products only when the catalogue table is empty.
+
+## 6. Attach Persistent Storage for Uploads
+
+Render's filesystem is ephemeral. Uploaded images can disappear during redeployments or service restarts unless a persistent disk is mounted.
+
+1. Open the Render service.
+2. Add a **Disk**.
+3. Use `/var/data` as the mount path.
+4. Set `UPLOAD_DIR=/var/data/uploads`.
+5. Redeploy the service.
+
+Without a disk, use a managed object-storage provider and update the image upload implementation. Do not use the default `uploads` directory as durable storage in production.
+
+## 7. Verify the Deployment
+
+Open these URLs, replacing the service name:
+
+```text
+https://<service>.onrender.com/health
+https://<service>.onrender.com/api/products
+https://<service>.onrender.com/admin
+https://<service>.onrender.com/admin/login
+```
+
+Expected results:
+
+- `/health` returns `{ "status": "ok" }`.
+- `/api/products` returns a JSON array.
+- `/admin` and `/admin/login` return the React application.
+- Product API operations require the correct admin bearer token.
+- Uploaded images load from `/uploads/<filename>`.
+
+Test admin login from `/admin/login`, then verify product creation, editing, deletion, and image upload.
+
+## Alternative: Separate Frontend and Backend Services
+
+The application can also run as two services:
+
+- Backend Web Service: serves `/health`, `/api/*`, `/uploads/*`, and Flask.
+- Static frontend service: runs `npm ci && npm run build` and publishes `frontend/dist`.
+
+For this arrangement:
+
+- Set the backend `FRONTEND_ORIGIN` to the exact Static Site URL.
+- Set `VITE_API_URL` to the backend HTTPS origin.
+- Configure the frontend host for SPA fallback to `/index.html`.
+- Persist backend uploads with a Render disk or object storage.
+
+This option can cost more and requires CORS and cross-origin configuration. The combined Web Service is the simpler deployment for this repository.
+
+## Post-Deploy Checks
+
+- Confirm HTTPS URLs use no mixed HTTP resources.
+- Confirm `VITE_DEMO_AUTH=false` was present in the frontend build environment.
+- Confirm the database URL uses the production database, not local SQLite.
+- Confirm no `.env` files or password hashes are committed.
+- Confirm `/api/*` and `/uploads/*` are not intercepted by a static-host rewrite.
+- Configure a custom domain and update `FRONTEND_ORIGIN`/`VITE_API_URL` if using a domain instead of the Render hostname.
+
+## Troubleshooting
+
+### Startup fails: required settings are missing
+
+Set `SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH`. The app exits if any of these are empty.
+
+### Login succeeds visually but API requests return `401`
+
+Confirm `VITE_DEMO_AUTH=false`, the password hash matches the intended password, and `SECRET_KEY` is not changing between restarts.
+
+### Browser reports CORS errors
+
+Set `FRONTEND_ORIGIN` to the exact frontend origin. Include the scheme and no trailing slash. Redeploy after changing CORS settings.
+
+### `/admin` returns the wrong page or 404
+
+Confirm the frontend build completed and that `frontend/dist/index.html` exists. Recheck the build command and then redeploy.
+
+### Uploaded images return 404 or disappear
+
+Confirm `UPLOAD_DIR` points to the mounted disk and the disk mount is still attached. Redeploying or restarting a service can erase files without persistent storage.
+
+### Database connection fails
+
+Convert the URL prefix to `postgresql+psycopg://`, confirm the network and credentials, and verify that SSL settings are accepted by the provider.
+
+### Render spins down or returns a 502
+
+Check the service logs and allow time for cold starts. A paid Render plan can reduce or remove idle sleep for the Web Service.
+
+## Security Checklist
+
+- Never commit `.env` files.
+- Rotate `SECRET_KEY` if it may have been exposed.
+- Use a strong admin password and bcrypt hash.
+- Keep `VITE_DEMO_AUTH=false` in production.
+- Restrict database access to the application network where supported.
+- Back up PostgreSQL and persistent upload storage.
+- Use Render environment variables for secrets, not source-controlled files.
