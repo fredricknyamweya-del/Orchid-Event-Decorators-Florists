@@ -9,7 +9,7 @@ export default defineConfig({
     setupFiles: ["./src/tests/setup.js"],
     css: true,
     include: ["src/tests/**/*.{test,spec}.{js,jsx}"],
-    exclude: ["src/tests/**", "src/main.jsx", "node_modules/**"],
+    exclude: ["src/main.jsx", "node_modules/**"],
     pool: "threads",
     minWorkers: 1,
     maxWorkers: 2,
