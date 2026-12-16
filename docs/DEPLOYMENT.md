@@ -14,7 +14,7 @@ Browser
        -> optional persistent disk for uploads
 ```
 
-The Flask application also serves `frontend/dist` and provides the SPA fallback for client-side routes such as `/admin`.
+When `frontend/dist/index.html` exists at startup, Flask serves its static files and provides the SPA fallback for client-side routes such as `/admin` and `/admin/login`. Requests under `/api/`, `/uploads/`, and `/health` remain Flask routes and are never sent to the SPA fallback.
 
 ## Prerequisites
 
@@ -27,7 +27,7 @@ The Flask application also serves `frontend/dist` and provides the SPA fallback 
 Generate the password hash locally:
 
 ```bash
-python -c "import bcrypt; print(bcrypt.hashpw(b'your-password'.encode(), bcrypt.gensalt()).decode())"
+cd backend && python scripts/hash_password.py
 ```
 
 Keep the plain-text password out of source control and environment files checked into Git.
@@ -65,10 +65,11 @@ Render must use Node.js 20 or newer. Set `NODE_VERSION=20` in the service enviro
 ### Start command
 
 ```bash
-cd backend && gunicorn --bind 0.0.0.0:$PORT app.main:app
+cd backend && gunicorn --workers 1 --bind 0.0.0.0:$PORT app.main:app
 ```
 
 The start command requires `gunicorn` in `backend/requirements.txt`.
+Keep one worker while login throttling uses in-process memory. This limiter resets on restart and is not shared across multiple workers or instances.
 
 ## 3. Configure Backend Environment Variables
 
@@ -82,6 +83,8 @@ Add these environment variables in the Render Web Service:
 | `ADMIN_PASSWORD_HASH` | Yes | Output of the bcrypt command above |
 | `FRONTEND_ORIGIN` | Yes | `https://<service>.onrender.com` |
 | `UPLOAD_DIR` | Recommended | `/var/data/uploads` when a disk is attached |
+
+`SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH` are required at startup. `DATABASE_URL` defaults to `sqlite:///./orchid.db`, `FRONTEND_ORIGIN` defaults to `http://localhost:5173`, and `UPLOAD_DIR` defaults to `uploads`. For production, configure a persistent database and upload directory explicitly.
 
 Generate `SECRET_KEY` locally if needed:
 
@@ -113,7 +116,7 @@ Vite variables are compiled into the frontend build, so redeploy after changing 
 
 ## 5. Initialize the Database
 
-The Flask app calls `create_all()` at startup, but migrations should still be run for schema changes and repeatable deployment.
+The schema is managed by Alembic; the Flask app does not create tables at startup. Run migrations as a Render pre-deploy/one-off command:
 
 Run this as a Render pre-deploy/one-off command when migrations are available:
 
@@ -121,7 +124,7 @@ Run this as a Render pre-deploy/one-off command when migrations are available:
 cd backend && alembic upgrade head
 ```
 
-Because this repository has no migration revisions yet, the initial application startup can create the `products` table. Seed it once after deployment:
+Seed the frontend fallback catalogue after migration. The seed is idempotent and inserts missing products without overwriting existing edits:
 
 ```bash
 cd backend && python scripts/seed.py
@@ -159,6 +162,8 @@ Expected results:
 - `/admin` and `/admin/login` return the React application.
 - Product API operations require the correct admin bearer token.
 - Uploaded images load from `/uploads/<filename>`.
+
+The Flask SPA fallback is enabled only when `frontend/dist/index.html` exists at app startup. It serves the React index for `/admin` and `/admin/login`; `/api/*`, `/uploads/*`, and `/health` remain reserved for Flask.
 
 Test admin login from `/admin/login`, then verify product creation, editing, deletion, and image upload.
 
@@ -226,3 +231,13 @@ Check the service logs and allow time for cold starts. A paid Render plan can re
 - Restrict database access to the application network where supported.
 - Back up PostgreSQL and persistent upload storage.
 - Use Render environment variables for secrets, not source-controlled files.
+
+### Suggested Content Security Policy
+
+Configure the hosting platform or reverse proxy to send a Content-Security-Policy header appropriate to the final frontend assets. A starting point that restricts scripts to the site itself and permits the footer map frame is:
+
+```text
+default-src 'self'; script-src 'self'; frame-src https://www.google.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data: https:; connect-src 'self' https:
+```
+
+Review external image, font, API, and map origins before tightening or deploying the policy. Do not add third-party script origins unless the application explicitly requires them.

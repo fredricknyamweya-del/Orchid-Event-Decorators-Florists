@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, request, send_from_directory
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 
@@ -114,6 +114,27 @@ def create_app() -> Flask:
     @app.get("/health")
     def health():
         return {"status": "ok"}
+
+    frontend_directory = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if (frontend_directory / "index.html").is_file():
+
+        @app.get("/")
+        def frontend_index():
+            return send_from_directory(frontend_directory, "index.html")
+
+        @app.get("/<path:path>")
+        def frontend_routes(path: str):
+            route_path = path.strip("/")
+            if any(
+                route_path == reserved or route_path.startswith(f"{reserved}/")
+                for reserved in ("api", "uploads", "health")
+            ):
+                abort(404)
+
+            candidate = frontend_directory / path
+            if candidate.is_file():
+                return send_from_directory(frontend_directory, path)
+            return send_from_directory(frontend_directory, "index.html")
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)
