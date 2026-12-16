@@ -1,0 +1,376 @@
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+import struct
+import zlib
+
+import jwt
+import pytest
+
+from app.core import config
+from app.core.config import ADMIN_EMAIL, SECRET_KEY
+from app.core.security import create_access_token
+from app.routers.products import detect_image_extension
+
+
+def product(**overrides):
+    result = {
+        "id": "classic-red-roses",
+        "name": "Classic Red Roses",
+        "category": "bouquet",
+        "price": 4500,
+        "image": "/images/bouquets/classic-red-roses.jpg",
+        "description": "A timeless gathering of red roses.",
+        "includes": None,
+    }
+    result.update(overrides)
+    return result
+
+
+def png_bytes():
+    def chunk(kind, data):
+        crc = zlib.crc32(kind + data) & 0xFFFFFFFF
+        return len(data).to_bytes(4, "big") + kind + data + crc.to_bytes(4, "big")
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"\0\0\0\0\0"))
+        + chunk(b"IEND", b"")
+    )
+
+
+def assert_error(response, status, code):
+    assert response.status_code == status
+    body = response.get_json()
+    assert set(body) == {"error", "detail"}
+    assert set(body["error"]) == {"code", "message", "details"}
+    assert body["error"]["code"] == code
+    assert isinstance(body["error"]["details"], list)
+    assert body["detail"] == body["error"]["message"]
+    return body
+
+
+@pytest.mark.parametrize(
+    ("setting", "value", "message"),
+    [
+        ("SECRET_KEY", "", "SECRET_KEY"),
+        ("ADMIN_EMAIL", "", "ADMIN_EMAIL"),
+        ("ADMIN_PASSWORD_HASH", "", "ADMIN_PASSWORD_HASH"),
+        ("SECRET_KEY", "too-short", "at least 32 characters"),
+    ],
+)
+def test_required_config_fails_fast(monkeypatch, setting, value, message):
+    monkeypatch.setattr(config, setting, value)
+    with pytest.raises(RuntimeError, match=message):
+        config.validate_config()
+
+
+def test_health_and_unknown_route_error_shape(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "ok"}
+
+    assert_error(client.get("/missing-route"), 404, "not_found")
+
+
+def test_login_is_case_insensitive_and_returns_eight_hour_token(client):
+    response = client.post(
+        "/api/auth/login",
+        json={"email": ADMIN_EMAIL.upper(), "password": "Stage7-Test-Password!"},
+        environ_overrides={"REMOTE_ADDR": "192.0.2.5"},
+    )
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["token_type"] == "bearer"
+    claims = jwt.decode(body["access_token"], SECRET_KEY, algorithms=["HS256"])
+    assert claims["sub"] == ADMIN_EMAIL
+    assert datetime.fromtimestamp(claims["exp"], UTC) - datetime.fromtimestamp(
+        claims["iat"], UTC
+    ) == timedelta(hours=8)
+
+
+def test_wrong_email_and_password_have_identical_response(client, monkeypatch):
+    import app.routers.auth as auth_router
+
+    calls = []
+    original_checkpw = auth_router.bcrypt.checkpw
+
+    def checked(password, password_hash):
+        calls.append(True)
+        return original_checkpw(password, password_hash)
+
+    monkeypatch.setattr(auth_router.bcrypt, "checkpw", checked)
+    wrong_email = client.post(
+        "/api/auth/login",
+        json={"email": "wrong@example.test", "password": "Stage7-Test-Password!"},
+        environ_overrides={"REMOTE_ADDR": "192.0.2.6"},
+    )
+    wrong_password = client.post(
+        "/api/auth/login",
+        json={"email": ADMIN_EMAIL, "password": "wrong-password"},
+        environ_overrides={"REMOTE_ADDR": "192.0.2.7"},
+    )
+    assert calls == [True, True]
+    assert_error(wrong_email, 401, "unauthorized")
+    assert wrong_email.get_json() == wrong_password.get_json()
+
+
+def test_protected_route_rejects_missing_demo_expired_and_invalid_tokens(client):
+    assert_error(client.get("/api/auth/me"), 401, "unauthorized")
+    assert_error(
+        client.get(
+            "/api/auth/me",
+            headers={"Authorization": "Bearer orchid-demo:test@example.test"},
+        ),
+        401,
+        "unauthorized",
+    )
+
+    expired = jwt.encode(
+        {
+            "sub": ADMIN_EMAIL,
+            "iat": datetime.now(UTC) - timedelta(hours=9),
+            "exp": datetime.now(UTC) - timedelta(hours=1),
+        },
+        SECRET_KEY,
+        algorithm="HS256",
+    )
+    assert_error(
+        client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"}),
+        401,
+        "unauthorized",
+    )
+    assert_error(
+        client.get("/api/auth/me", headers={"Authorization": "Bearer malformed"}),
+        401,
+        "unauthorized",
+    )
+
+
+def test_login_rate_limit_returns_retry_after(client):
+    responses = [
+        client.post(
+            "/api/auth/login",
+            json={"email": "wrong@example.test", "password": "wrong"},
+            environ_overrides={"REMOTE_ADDR": "198.51.100.40"},
+        )
+        for _ in range(6)
+    ]
+    assert [response.status_code for response in responses] == [401] * 5 + [429]
+    assert_error(responses[-1], 429, "rate_limited")
+    assert int(responses[-1].headers["Retry-After"]) > 0
+
+
+def test_product_create_location_duplicate_update_delete_and_order(client, admin_headers):
+    first = client.post("/api/products", json=product(id="rose-z"), headers=admin_headers)
+    second = client.post(
+        "/api/products", json=product(id="rose-a", name="Other Roses"), headers=admin_headers
+    )
+    assert first.status_code == 201
+    assert first.headers["Location"] == "/api/products/rose-z"
+    assert second.status_code == 201
+    assert_error(client.post("/api/products", json=product(id="rose-z"), headers=admin_headers), 409, "conflict")
+
+    listing = client.get("/api/products")
+    assert listing.status_code == 200
+    assert [item["id"] for item in listing.get_json()] == ["rose-a", "rose-z"]
+    assert listing.headers["Cache-Control"] == "public, max-age=60"
+
+    updated = client.put(
+        "/api/products/rose-z",
+        json=product(id="rose-z", name=" Updated Roses "),
+        headers=admin_headers,
+    )
+    assert updated.status_code == 200
+    assert updated.get_json()["name"] == "Updated Roses"
+    assert_error(
+        client.put(
+            "/api/products/rose-z",
+            json=product(id="changed-id"),
+            headers=admin_headers,
+        ),
+        422,
+        "validation_error",
+    )
+    assert_error(
+        client.put("/api/products/missing", json=product(), headers=admin_headers),
+        404,
+        "not_found",
+    )
+    deleted = client.delete("/api/products/rose-z", headers=admin_headers)
+    assert deleted.status_code == 204 and deleted.data == b""
+    assert_error(client.delete("/api/products/missing", headers=admin_headers), 404, "not_found")
+
+
+def test_product_validation_rejects_every_invalid_field(client, admin_headers):
+    base = product()
+    invalid_cases = [
+        ({**base, "id": "x"}, "id"),
+        ({**base, "id": "a" * 81}, "id"),
+        ({**base, "id": "Upper-case"}, "id"),
+        ({**base, "id": "images"}, "id"),
+        ({**base, "name": "x"}, "name"),
+        ({**base, "name": "n" * 121}, "name"),
+        ({**base, "category": "other"}, "category"),
+        ({**base, "price": "4500"}, "price"),
+        ({**base, "price": 4500.0}, "price"),
+        ({**base, "price": True}, "price"),
+        ({**base, "price": -1}, "price"),
+        ({**base, "price": 10_000_001}, "price"),
+        ({**base, "image": ""}, "image"),
+        ({**base, "image": "i" * 501}, "image"),
+        ({**base, "description": "x"}, "description"),
+        ({**base, "description": "d" * 501}, "description"),
+        ({**base, "includes": "not-an-array"}, "includes"),
+        ({**base, "includes": ["x"] * 13}, "includes"),
+        ({**base, "includes": [""]}, "includes[0]"),
+        ({**base, "includes": ["x" * 121]}, "includes[0]"),
+        ({**base, "includes": [1]}, "includes[0]"),
+        ({**base, "extra": "unknown"}, "extra"),
+    ]
+    for body, field in invalid_cases:
+        response = client.post("/api/products", json=body, headers=admin_headers)
+        error = assert_error(response, 422, "validation_error")
+        assert any(detail["field"] == field for detail in error["error"]["details"])
+
+    missing = {key: value for key, value in base.items() if key != "image"}
+    error = assert_error(
+        client.post("/api/products", json=missing, headers=admin_headers),
+        422,
+        "validation_error",
+    )
+    assert any(detail["field"] == "image" for detail in error["error"]["details"])
+
+
+def test_product_trims_strings_and_accepts_boundary_values(client, admin_headers):
+    response = client.post(
+        "/api/products",
+        json=product(
+            id=" product-boundary ",
+            name=" Boundary product ",
+            price=10_000_000,
+            image=" /uploads/item.png ",
+            description=" Valid description ",
+            includes=[" Included item "],
+        ),
+        headers=admin_headers,
+    )
+    assert response.status_code == 201
+    assert response.get_json() == {
+        "id": "product-boundary",
+        "name": "Boundary product",
+        "category": "bouquet",
+        "price": 10_000_000,
+        "image": "/uploads/item.png",
+        "description": "Valid description",
+        "includes": ["Included item"],
+    }
+    assert client.post(
+        "/api/products",
+        json=product(id="minimum-price", price=0),
+        headers=admin_headers,
+    ).status_code == 201
+
+
+def test_cors_headers_and_security_headers(client):
+    response = client.options(
+        "/api/products",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Authorization, Content-Type",
+        },
+    )
+    assert response.headers["Access-Control-Allow-Origin"] == "http://localhost:5173"
+    assert response.headers["Access-Control-Allow-Credentials"] == "true"
+    assert "OPTIONS" in response.headers["Access-Control-Allow-Methods"]
+    assert "Authorization" in response.headers["Access-Control-Allow-Headers"]
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
+
+def test_error_shapes_and_auth_no_store(client):
+    assert_error(client.get("/__test/server-error"), 500, "server_error")
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "bad@example.test", "password": "bad"},
+        environ_overrides={"REMOTE_ADDR": "192.0.2.80"},
+    )
+    assert_error(login, 401, "unauthorized")
+    assert login.headers["Cache-Control"] == "no-store"
+
+
+def test_upload_content_size_serving_and_cleanup(client, admin_headers, tmp_path):
+    good = client.post(
+        "/api/products/images",
+        data={"image": (BytesIO(png_bytes()), "renamed.exe", "application/octet-stream")},
+        headers=admin_headers,
+    )
+    assert good.status_code == 201
+    image_path = good.get_json()["image"]
+    assert image_path.startswith("/uploads/") and image_path.endswith(".png")
+    served = client.get(image_path)
+    assert served.status_code == 200
+    assert served.headers["X-Content-Type-Options"] == "nosniff"
+
+    corrupt = client.post(
+        "/api/products/images",
+        data={"image": (BytesIO(b"MZ invalid executable"), "fake.png", "image/png")},
+        headers=admin_headers,
+    )
+    assert_error(corrupt, 415, "unsupported_media_type")
+    oversized = client.post(
+        "/api/products/images",
+        data={
+            "image": (
+                BytesIO(b"x" * (5 * 1024 * 1024 + 1)),
+                "large.png",
+                "image/png",
+            )
+        },
+        headers=admin_headers,
+    )
+    assert_error(oversized, 413, "payload_too_large")
+
+    upload_dir = Path(__import__("os").environ["UPLOAD_DIR"])
+    shared = upload_dir / "shared.png"
+    shared.write_bytes(png_bytes())
+    for product_id in ("shared-one", "shared-two"):
+        result = client.post(
+            "/api/products",
+            json=product(id=product_id, image="/uploads/shared.png"),
+            headers=admin_headers,
+        )
+        assert result.status_code == 201
+    assert client.put(
+        "/api/products/shared-one",
+        json=product(id="shared-one", image="/images/replacement.png"),
+        headers=admin_headers,
+    ).status_code == 200
+    assert shared.exists()
+    assert client.put(
+        "/api/products/shared-two",
+        json=product(id="shared-two", image="/images/replacement.png"),
+        headers=admin_headers,
+    ).status_code == 200
+    assert not shared.exists()
+
+    orphan = upload_dir / "orphan.gif"
+    orphan.write_bytes(b"not-validated-on-product-create")
+    assert client.post(
+        "/api/products",
+        json=product(id="orphan-product", image="/uploads/orphan.gif"),
+        headers=admin_headers,
+    ).status_code == 201
+    assert client.delete("/api/products/orphan-product", headers=admin_headers).status_code == 204
+    assert not orphan.exists()
+
+
+def test_image_magic_byte_detector_supports_all_formats():
+    webp = b"RIFF" + (12).to_bytes(4, "little") + b"WEBPVP8 " + (0).to_bytes(4, "little")
+    gif = b"GIF89a" + b"\0" * 8 + b";"
+    assert detect_image_extension(png_bytes()) == ".png"
+    assert detect_image_extension(b"\xff\xd8\xffimage\xff\xd9") == ".jpg"
+    assert detect_image_extension(webp) == ".webp"
+    assert detect_image_extension(gif) == ".gif"
+    assert detect_image_extension(b"not an image") is None

@@ -1,0 +1,74 @@
+import os
+from pathlib import Path
+import secrets
+import sys
+import tempfile
+import time
+
+import bcrypt
+import pytest
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+TEST_DATA_DIR = Path(tempfile.mkdtemp(prefix="orchid-backend-tests-"))
+sys.path.insert(0, str(BACKEND_DIR))
+
+os.environ.update(
+	SECRET_KEY=secrets.token_urlsafe(48),
+	ADMIN_EMAIL="test-admin@example.test",
+	ADMIN_PASSWORD_HASH=bcrypt.hashpw(
+		b"Stage7-Test-Password!",
+		bcrypt.gensalt(rounds=4),
+	).decode("utf-8"),
+	DATABASE_URL=f"sqlite:///{TEST_DATA_DIR / 'tests.db'}",
+	FRONTEND_ORIGIN="http://localhost:5173",
+	UPLOAD_DIR=str(TEST_DATA_DIR / "uploads"),
+)
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import delete
+
+from app.core.database import SessionLocal
+from app.core.rate_limit import _attempts_lock, _last_cleanup, _login_attempts
+from app.main import create_app
+from app.models.product import Product
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrated_database():
+	alembic_config = Config(str(BACKEND_DIR / "alembic.ini"))
+	command.upgrade(alembic_config, "head")
+	yield
+	command.downgrade(alembic_config, "base")
+
+
+@pytest.fixture
+def client(migrated_database):
+	with SessionLocal() as db:
+		db.execute(delete(Product))
+		db.commit()
+
+	with _attempts_lock:
+		_login_attempts.clear()
+		_last_cleanup = time.monotonic()
+
+	app = create_app()
+	app.config["TESTING"] = True
+	app.config["PROPAGATE_EXCEPTIONS"] = False
+
+	def test_server_error():
+		raise RuntimeError("sensitive test exception")
+
+	app.add_url_rule("/__test/server-error", view_func=test_server_error)
+	return app.test_client()
+
+
+@pytest.fixture
+def admin_headers(client):
+	response = client.post(
+		"/api/auth/login",
+		json={"email": "test-admin@example.test", "password": "Stage7-Test-Password!"},
+		environ_overrides={"REMOTE_ADDR": "192.0.2.1"},
+	)
+	assert response.status_code == 200
+	return {"Authorization": f"Bearer {response.get_json()['access_token']}"}
