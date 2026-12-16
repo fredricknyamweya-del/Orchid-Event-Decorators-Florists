@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from flask import Flask, send_from_directory
+from flask import Flask, abort, send_from_directory
 from flask_cors import CORS
 
 from app.core.config import (
@@ -47,6 +47,25 @@ def create_app() -> Flask:
     Base.metadata.create_all(bind=engine)
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)
+
+    frontend_directory = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+    @app.get("/")
+    @app.get("/<path:path>")
+    def serve_spa(path: str = ""):
+        if path.startswith("api/") or path.startswith("uploads/"):
+            abort(404)
+
+        if path:
+            candidate = frontend_directory / path
+            if candidate.is_file():
+                return send_from_directory(frontend_directory, path)
+
+        index_file = frontend_directory / "index.html"
+        if index_file.is_file():
+            return send_from_directory(frontend_directory, "index.html")
+        return "Frontend build not found. Run npm run build in frontend/.", 404
+
     return app
 
 
