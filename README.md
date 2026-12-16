@@ -1,6 +1,6 @@
 # Orchid Event Decorators & Florists
 
-A React storefront and FastAPI catalogue for a Nairobi florist. Customers browse bouquets and gift packages, build a cart, and continue to the florist through a prefilled WhatsApp message. There is no in-app card or M-Pesa payment flow; delivery fees and final payment are confirmed through WhatsApp.
+A React storefront and Flask catalogue for a Nairobi florist. Customers browse bouquets and gift packages, build a cart, and continue to the florist through a prefilled WhatsApp message. There is no in-app card or M-Pesa payment flow; delivery fees and final payment are confirmed through WhatsApp.
 
 ## Features
 
@@ -12,7 +12,7 @@ A React storefront and FastAPI catalogue for a Nairobi florist. Customers browse
 - Google Maps location, phone, email, and WhatsApp contact actions
 - Light/dark theme persisted in `localStorage`
 - Admin sign-in and product catalogue management
-- FastAPI product and image APIs backed by SQLAlchemy
+- Flask REST product and image APIs backed by SQLAlchemy
 - SQLite defaults for local development and PostgreSQL support through `DATABASE_URL`
 
 The frontend defaults to client-side demo admin mode. Demo mode accepts a valid email address and a non-empty password without verifying credentials. Set `VITE_DEMO_AUTH=false` before using the backend admin authentication.
@@ -25,7 +25,7 @@ The frontend defaults to client-side demo admin mode. Demo mode accepts a valid 
 | Frontend build | Vite `^7.0.0`, `@vitejs/plugin-react` `^5.0.0` | `frontend/package.json`, `frontend/vite.config.js` |
 | Styling | Tailwind CSS `^4.0.0`, PostCSS `^8.4.0` | `frontend/package.json`, `frontend/postcss.config.js` |
 | Testing | Vitest `^5.1.2`, Testing Library | `frontend/package.json` |
-| Backend | Python `3.12`, FastAPI, Uvicorn | `backend/Pipfile`, `backend/requirements.txt` |
+| Backend | Python `3.12`, Flask, Flask-CORS | `backend/Pipfile`, `backend/requirements.txt` |
 | Database | SQLAlchemy `>=2.0`, Alembic, SQLite by default or PostgreSQL | `backend/app/core/database.py`, `backend/app/core/config.py` |
 | Authentication | PyJWT and bcrypt | `backend/app/routers/auth.py` |
 
@@ -131,7 +131,7 @@ catalogue table on startup. Add the initial products and start the API:
 ```bash
 alembic upgrade head
 python scripts/seed.py
-uvicorn app.main:app --reload --port 8000
+flask --app app.main run --debug --port 8000
 ```
 
 Visit `/admin` on the frontend to sign in. The admin can add products, change
@@ -141,7 +141,7 @@ images are stored under `backend/uploads`; use persistent storage for this
 directory when deploying. The admin token is short-lived and kept for the
 current browser session only.
 
-The API runs at http://localhost:8000 and the interactive docs are at http://localhost:8000/docs.
+The API runs at http://localhost:8000.
 
 ### 4. Frontend
 
@@ -173,7 +173,7 @@ Startup fails if `SECRET_KEY`, `ADMIN_EMAIL`, or `ADMIN_PASSWORD_HASH` is empty.
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `VITE_API_URL` | No | `http://localhost:8000` | FastAPI base URL |
+| `VITE_API_URL` | No | `http://localhost:8000` | Flask API base URL |
 | `VITE_WHATSAPP_NUMBER` | No | `254726794785` in business data | International WhatsApp digits |
 | `VITE_DEMO_AUTH` | No | Demo mode enabled | Set exactly to `false` to use backend authentication |
 
@@ -274,7 +274,7 @@ The backend does not expose inquiry, order, payment, or review submission/modera
 
 WhatsApp URLs use `https://wa.me/<digits>?text=<URL-encoded-message>`. The frontend reads `VITE_WHATSAPP_NUMBER` and falls back to `254726794785`. Delivery fees are not calculated or stored in the frontend and are confirmed during WhatsApp follow-up.
 
-The FastAPI server allows the configured `FRONTEND_ORIGIN`, credentials, `GET/POST/PUT/DELETE`, and `Authorization/Content-Type`. Uploaded files are mounted at `/uploads` and should use a persistent `UPLOAD_DIR` in deployment.
+The Flask server allows the configured `FRONTEND_ORIGIN`, credentials, `GET/POST/PUT/DELETE`, and `Authorization/Content-Type`. Uploaded files are served from `/uploads` and should use a persistent `UPLOAD_DIR` in deployment.
 
 ## Database
 
@@ -304,7 +304,7 @@ The `products` table contains:
 | Test frontend | `cd frontend && npm test` |
 | Watch frontend tests | `cd frontend && npm run test:watch` |
 | Lint frontend | `cd frontend && npm run lint` |
-| Start backend | `cd backend && uvicorn app.main:app --reload --port 8000` |
+| Start backend | `cd backend && flask --app app.main run --debug --port 8000` |
 | Test backend | `cd backend && pytest` |
 | Lint backend | `cd backend && ruff check .` |
 | Run migrations | `cd backend && alembic upgrade head` |
@@ -314,7 +314,7 @@ The `products` table contains:
 ## Deployment
 
 - Frontend: run `npm run build` and deploy `frontend/dist` to a static host.
-- Backend: deploy FastAPI with Uvicorn or a compatible ASGI service.
+- Backend: deploy Flask with a production WSGI server such as Gunicorn.
 - Database: use managed PostgreSQL and set `DATABASE_URL`.
 - Uploaded images: persist `UPLOAD_DIR` across deployments.
 - Frontend: set `VITE_API_URL` to the public API origin and `VITE_DEMO_AUTH=false` for backend authentication.
