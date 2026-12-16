@@ -1,7 +1,8 @@
 from pathlib import Path
 
-from flask import Flask, abort, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
+from werkzeug.exceptions import HTTPException
 
 from app.core.config import (
     ADMIN_EMAIL,
@@ -9,18 +10,43 @@ from app.core.config import (
     FRONTEND_ORIGIN,
     SECRET_KEY,
     UPLOAD_DIR,
+    validate_config,
 )
 from app.core.database import Base, engine
+from app.core.logging import configure_logging
 from app.models.product import Product  # noqa: F401
 from app.routers.auth import auth_bp
 from app.routers.products import products_bp
 
 
+HTTP_ERROR_CODES = {
+    400: ("validation_error", "The request could not be processed."),
+    401: ("unauthorized", "Authentication is required."),
+    404: ("not_found", "The requested resource was not found."),
+    409: ("conflict", "The request conflicts with existing data."),
+    413: ("payload_too_large", "The request payload is too large."),
+    415: ("unsupported_media_type", "The request media type is not supported."),
+    422: ("validation_error", "The request contains invalid data."),
+    429: ("rate_limited", "Too many requests. Please try again later."),
+}
+
+
+def error_response(status: int, code: str, message: str, details=None):
+    response = jsonify(
+        error={
+            "code": code,
+            "message": message,
+            "details": details if details is not None else [],
+        },
+        detail=message,
+    )
+    response.status_code = status
+    return response
+
+
 def create_app() -> Flask:
-    if not SECRET_KEY or not ADMIN_EMAIL or not ADMIN_PASSWORD_HASH:
-        raise RuntimeError(
-            "Set SECRET_KEY, ADMIN_EMAIL, and ADMIN_PASSWORD_HASH before starting the API."
-        )
+    validate_config()
+    configure_logging()
 
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
@@ -29,9 +55,62 @@ def create_app() -> Flask:
         app,
         origins=[FRONTEND_ORIGIN],
         supports_credentials=True,
-        methods=["GET", "POST", "PUT", "DELETE"],
+        methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
+
+    @app.after_request
+    def add_response_headers(response):
+        if response.status_code >= 400 and not response.is_json:
+            code, message = HTTP_ERROR_CODES.get(
+                response.status_code,
+                ("server_error", "The request could not be completed."),
+            )
+            normalized = error_response(response.status_code, code, message)
+            response.set_data(normalized.get_data())
+            response.content_type = normalized.content_type
+        elif response.status_code >= 400:
+            payload = response.get_json(silent=True)
+            if isinstance(payload, dict) and "error" not in payload:
+                fallback = HTTP_ERROR_CODES.get(
+                    response.status_code,
+                    ("server_error", "The request could not be completed."),
+                )
+                message = payload.get("detail")
+                if not isinstance(message, str) or response.status_code == 500:
+                    message = fallback[1]
+                normalized = error_response(response.status_code, fallback[0], message)
+                response.set_data(normalized.get_data())
+                response.content_type = normalized.content_type
+
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
+        path = request.path
+        if path == "/api/auth" or path.startswith("/api/auth/"):
+            response.headers["Cache-Control"] = "no-store"
+        elif path.startswith("/api/products") and request.method in {
+            "POST",
+            "PUT",
+            "DELETE",
+        }:
+            response.headers["Cache-Control"] = "no-store"
+        elif path == "/api/products" and request.method == "GET":
+            response.headers["Cache-Control"] = "public, max-age=60"
+        return response
+
+    @app.errorhandler(HTTPException)
+    def handle_http_error(error: HTTPException):
+        status = error.code or 500
+        code, message = HTTP_ERROR_CODES.get(
+            status, ("server_error", "The request could not be completed.")
+        )
+        return error_response(status, code, message)
+
+    @app.errorhandler(Exception)
+    def handle_unexpected_error(error: Exception):
+        app.logger.error("Unhandled server error (%s)", type(error).__name__)
+        return error_response(500, "server_error", "An unexpected server error occurred.")
 
     upload_directory = Path(UPLOAD_DIR)
     upload_directory.mkdir(parents=True, exist_ok=True)
@@ -47,24 +126,6 @@ def create_app() -> Flask:
     Base.metadata.create_all(bind=engine)
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)
-
-    frontend_directory = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-
-    @app.get("/")
-    @app.get("/<path:path>")
-    def serve_spa(path: str = ""):
-        if path.startswith("api/") or path.startswith("uploads/"):
-            abort(404)
-
-        if path:
-            candidate = frontend_directory / path
-            if candidate.is_file():
-                return send_from_directory(frontend_directory, path)
-
-        index_file = frontend_directory / "index.html"
-        if index_file.is_file():
-            return send_from_directory(frontend_directory, "index.html")
-        return "Frontend build not found. Run npm run build in frontend/.", 404
 
     return app
 
