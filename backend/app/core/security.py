@@ -1,7 +1,8 @@
+import hmac
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from functools import wraps
-import hmac
-from typing import Callable, TypeVar
+from typing import TypeVar
 
 import jwt
 from flask import jsonify, request
@@ -45,7 +46,9 @@ def require_admin(view: F) -> F:
 		try:
 			payload = decode_access_token(token)
 			subject = payload["sub"]
-			if not isinstance(subject, str) or not hmac.compare_digest(subject, ADMIN_EMAIL):
+			if not isinstance(subject, str) or not hmac.compare_digest(
+				subject.encode("utf-8"), ADMIN_EMAIL.encode("utf-8")
+			):
 				raise jwt.InvalidTokenError("Invalid token subject")
 		except jwt.InvalidTokenError:
 			return jsonify(detail="Session expired. Sign in again."), 401

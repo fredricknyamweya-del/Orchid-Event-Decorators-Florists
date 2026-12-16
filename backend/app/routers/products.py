@@ -1,5 +1,5 @@
-from pathlib import Path
 import re
+from pathlib import Path
 from uuid import uuid4
 
 from flask import Blueprint, jsonify, request
@@ -56,9 +56,12 @@ def validate_product(body):
         return None, "Product image must contain 1-500 characters."
     if not isinstance(description, str) or not 2 <= len(description) <= 500:
         return None, "Product description must contain 2-500 characters."
-    if includes is not None:
-        if not isinstance(includes, list) or len(includes) > 12 or any(not isinstance(item, str) for item in includes):
-            return None, "Product includes must be an array of up to 12 strings or null."
+    if includes is not None and (
+        not isinstance(includes, list)
+        or len(includes) > 12
+        or any(not isinstance(item, str) for item in includes)
+    ):
+        return None, "Product includes must be an array of up to 12 strings or null."
 
     return {
         "id": id_value,

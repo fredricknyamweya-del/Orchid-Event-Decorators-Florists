@@ -1,9 +1,10 @@
-from collections import defaultdict, deque
-from functools import wraps
 import math
 import threading
 import time
-from typing import Callable, TypeVar
+from collections import defaultdict, deque
+from collections.abc import Callable
+from functools import wraps
+from typing import TypeVar
 
 from flask import jsonify, request
 
@@ -23,10 +24,6 @@ def login_rate_limit(view: F) -> F:
 		now = time.monotonic()
 		client_ip = request.remote_addr or "unknown"
 		with _attempts_lock:
-			attempts = _login_attempts[client_ip]
-			while attempts and now - attempts[0] >= LOGIN_WINDOW_SECONDS:
-				attempts.popleft()
-
 			if now - _last_cleanup >= LOGIN_WINDOW_SECONDS:
 				expired_ips = [
 					ip
@@ -36,6 +33,10 @@ def login_rate_limit(view: F) -> F:
 				for ip in expired_ips:
 					_login_attempts.pop(ip, None)
 				_last_cleanup = now
+
+			attempts = _login_attempts[client_ip]
+			while attempts and now - attempts[0] >= LOGIN_WINDOW_SECONDS:
+				attempts.popleft()
 
 			if len(attempts) >= LOGIN_LIMIT:
 				retry_after = max(

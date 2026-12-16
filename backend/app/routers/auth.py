@@ -1,5 +1,4 @@
 import hmac
-import re
 
 import bcrypt
 from flask import Blueprint, jsonify, request
@@ -20,12 +19,13 @@ def login():
 
     email = body.get("email")
     password = body.get("password")
-    if not isinstance(email, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-        return jsonify(detail="A valid email address is required."), 422
-    if not isinstance(password, str):
-        return jsonify(detail="A password is required."), 422
+    if not isinstance(email, str) or not isinstance(password, str):
+        return jsonify(detail="Email and password are required."), 422
 
-    email_matches = hmac.compare_digest(email.casefold(), ADMIN_EMAIL.casefold())
+    email_matches = hmac.compare_digest(
+        email.casefold().encode("utf-8"),
+        ADMIN_EMAIL.casefold().encode("utf-8"),
+    )
     try:
         password_matches = bcrypt.checkpw(
             password.encode("utf-8"), ADMIN_PASSWORD_HASH.encode("utf-8")
