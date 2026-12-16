@@ -1,14 +1,15 @@
-from datetime import UTC, datetime, timedelta
-from io import BytesIO
 import struct
 import zlib
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+from pathlib import Path
 
 import jwt
 import pytest
 
 from app.core import config
 from app.core.config import ADMIN_EMAIL, SECRET_KEY
-from app.core.security import create_access_token
+from app.main import create_app
 from app.routers.products import detect_image_extension
 
 
@@ -62,7 +63,7 @@ def assert_error(response, status, code):
 def test_required_config_fails_fast(monkeypatch, setting, value, message):
     monkeypatch.setattr(config, setting, value)
     with pytest.raises(RuntimeError, match=message):
-        config.validate_config()
+        create_app()
 
 
 def test_health_and_unknown_route_error_shape(client):
@@ -87,6 +88,13 @@ def test_login_is_case_insensitive_and_returns_eight_hour_token(client):
     assert datetime.fromtimestamp(claims["exp"], UTC) - datetime.fromtimestamp(
         claims["iat"], UTC
     ) == timedelta(hours=8)
+    current_admin = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {body['access_token']}"},
+    )
+    assert current_admin.status_code == 200
+    assert current_admin.get_json() == {"email": ADMIN_EMAIL}
+    assert current_admin.headers["Cache-Control"] == "no-store"
 
 
 def test_wrong_email_and_password_have_identical_response(client, monkeypatch):
@@ -168,12 +176,13 @@ def test_product_create_location_duplicate_update_delete_and_order(client, admin
     )
     assert first.status_code == 201
     assert first.headers["Location"] == "/api/products/rose-z"
+    assert first.headers["Cache-Control"] == "no-store"
     assert second.status_code == 201
     assert_error(client.post("/api/products", json=product(id="rose-z"), headers=admin_headers), 409, "conflict")
 
     listing = client.get("/api/products")
     assert listing.status_code == 200
-    assert [item["id"] for item in listing.get_json()] == ["rose-a", "rose-z"]
+    assert [item["id"] for item in listing.get_json()] == ["rose-z", "rose-a"]
     assert listing.headers["Cache-Control"] == "public, max-age=60"
 
     updated = client.put(
@@ -265,11 +274,37 @@ def test_product_trims_strings_and_accepts_boundary_values(client, admin_headers
         "description": "Valid description",
         "includes": ["Included item"],
     }
-    assert client.post(
+    minimums = client.post(
         "/api/products",
-        json=product(id="minimum-price", price=0),
+        json=product(
+            id="ab",
+            name="ab",
+            category="package",
+            price=0,
+            image="x",
+            description="ab",
+            includes=[],
+        ),
         headers=admin_headers,
-    ).status_code == 201
+    )
+    assert minimums.status_code == 201
+    assert minimums.get_json()["includes"] == []
+
+    maximums = client.post(
+        "/api/products",
+        json=product(
+            id="a" * 80,
+            name="n" * 120,
+            category="package",
+            price=10_000_000,
+            image="i" * 500,
+            description="d" * 500,
+            includes=["i" * 120] * 12,
+        ),
+        headers=admin_headers,
+    )
+    assert maximums.status_code == 201
+    assert len(maximums.get_json()["includes"]) == 12
 
 
 def test_cors_headers_and_security_headers(client):
@@ -287,10 +322,14 @@ def test_cors_headers_and_security_headers(client):
     assert "Authorization" in response.headers["Access-Control-Allow-Headers"]
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    disallowed = client.get("/health", headers={"Origin": "https://untrusted.example"})
+    assert "Access-Control-Allow-Origin" not in disallowed.headers
 
 
 def test_error_shapes_and_auth_no_store(client):
-    assert_error(client.get("/__test/server-error"), 500, "server_error")
+    server_error = client.get("/__test/server-error")
+    assert_error(server_error, 500, "server_error")
+    assert "sensitive test exception" not in server_error.get_data(as_text=True)
     login = client.post(
         "/api/auth/login",
         json={"email": "bad@example.test", "password": "bad"},
@@ -300,7 +339,7 @@ def test_error_shapes_and_auth_no_store(client):
     assert login.headers["Cache-Control"] == "no-store"
 
 
-def test_upload_content_size_serving_and_cleanup(client, admin_headers, tmp_path):
+def test_upload_content_size_serving_and_cleanup(client, admin_headers):
     good = client.post(
         "/api/products/images",
         data={"image": (BytesIO(png_bytes()), "renamed.exe", "application/octet-stream")},
@@ -312,6 +351,25 @@ def test_upload_content_size_serving_and_cleanup(client, admin_headers, tmp_path
     served = client.get(image_path)
     assert served.status_code == 200
     assert served.headers["X-Content-Type-Options"] == "nosniff"
+
+    base_png = png_bytes()
+    text_data_length = 5 * 1024 * 1024 - len(base_png) - 12
+    text_data = b"k\0" + b"x" * (text_data_length - 2)
+    crc = zlib.crc32(b"tEXt" + text_data) & 0xFFFFFFFF
+    text_chunk = (
+        len(text_data).to_bytes(4, "big")
+        + b"tEXt"
+        + text_data
+        + crc.to_bytes(4, "big")
+    )
+    exact_limit_png = base_png[:-12] + text_chunk + base_png[-12:]
+    assert len(exact_limit_png) == 5 * 1024 * 1024
+    at_limit = client.post(
+        "/api/products/images",
+        data={"image": (BytesIO(exact_limit_png), "exact-limit.png", "image/png")},
+        headers=admin_headers,
+    )
+    assert at_limit.status_code == 201
 
     corrupt = client.post(
         "/api/products/images",

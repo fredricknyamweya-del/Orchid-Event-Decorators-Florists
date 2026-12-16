@@ -1,9 +1,10 @@
 import os
-from pathlib import Path
 import secrets
+import shutil
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 import bcrypt
 import pytest
@@ -24,12 +25,12 @@ os.environ.update(
 	UPLOAD_DIR=str(TEST_DATA_DIR / "uploads"),
 )
 
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import delete
 
-from app.core.database import SessionLocal
-from app.core.rate_limit import _attempts_lock, _last_cleanup, _login_attempts
+from alembic import command
+from app.core import rate_limit
+from app.core.database import SessionLocal, engine
 from app.main import create_app
 from app.models.product import Product
 
@@ -40,6 +41,8 @@ def migrated_database():
 	command.upgrade(alembic_config, "head")
 	yield
 	command.downgrade(alembic_config, "base")
+	engine.dispose()
+	shutil.rmtree(TEST_DATA_DIR, ignore_errors=True)
 
 
 @pytest.fixture
@@ -48,9 +51,9 @@ def client(migrated_database):
 		db.execute(delete(Product))
 		db.commit()
 
-	with _attempts_lock:
-		_login_attempts.clear()
-		_last_cleanup = time.monotonic()
+	with rate_limit._attempts_lock:
+		rate_limit._login_attempts.clear()
+		rate_limit._last_cleanup = time.monotonic()
 
 	app = create_app()
 	app.config["TESTING"] = True

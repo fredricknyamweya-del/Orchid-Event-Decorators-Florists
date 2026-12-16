@@ -20,6 +20,7 @@ Authorization: Bearer <access_token>
 The frontend stores the token in `sessionStorage` under `orchid-admin-token`. The demo authentication mode does not call the backend and must remain disabled in production.
 
 Set `VITE_DEMO_AUTH=false` in the frontend environment to use the API-backed login.
+The configured admin email is compared case-insensitively. Login is limited to five attempts per client IP per minute; a blocked request returns `429` and `Retry-After`.
 
 ## Health
 
@@ -67,8 +68,9 @@ Errors:
 
 | Status | Meaning |
 | --- | --- |
-| `422` | Missing JSON body, invalid email, or missing password |
+| `422` | Missing JSON body or non-string email/password |
 | `401` | Incorrect email or password |
+| `429` | More than five login attempts in one minute; includes `Retry-After` |
 
 ### `GET /api/auth/me`
 
@@ -108,17 +110,19 @@ Errors:
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `id` | string | Required; lowercase slug, 2-80 characters |
-| `name` | string | Required; 2-120 characters |
+| `id` | string | Required; trimmed lowercase slug, 2-80 characters; `images` is reserved |
+| `name` | string | Required; trimmed, 2-120 characters |
 | `category` | string | Required; `bouquet` or `package` |
-| `price` | integer | Required; 0-10,000,000; booleans are rejected |
-| `image` | string | Required; 1-500 characters; may be an upload or `/images/...` path |
-| `description` | string | Required; 2-500 characters |
-| `includes` | array or `null` | Optional; maximum 12 strings |
+| `price` | integer | Required; whole KES, 0-10,000,000; numeric strings, floats, and booleans are rejected |
+| `image` | string | Required; trimmed, 1-500 characters; may be an upload or `/images/...` path |
+| `description` | string | Required; trimmed, 2-500 characters |
+| `includes` | array or `null` | Required; maximum 12 trimmed, non-empty strings, each at most 120 characters |
+
+All seven fields must be present. Unknown fields are rejected. Validation errors return `422` with field entries in `error.details`.
 
 ### `GET /api/products`
 
-Lists all products, ordered by category and name.
+Lists all products as a plain array ordered by `created_at`, then `id`. The response may be cached for 60 seconds.
 
 Authentication: not required.
 
@@ -162,7 +166,7 @@ Content-Type: application/json
 }
 ```
 
-Response: `201 Created` with the created product object.
+Response: `201 Created` with the created product object and a `Location: /api/products/{id}` header.
 
 Errors:
 
@@ -186,10 +190,9 @@ Errors:
 
 | Status | Meaning |
 | --- | --- |
-| `400` | URL ID differs from the body ID |
+| `422` | URL ID differs from the body ID or product validation fails |
 | `401` | Missing or invalid bearer token |
 | `404` | Product not found |
-| `422` | Invalid JSON or product field |
 
 ### `DELETE /api/products/{product_id}`
 
@@ -222,16 +225,11 @@ Content-Type: multipart/form-data
 
 Form field: `image`
 
-Accepted MIME types:
+Accepted formats are JPEG, PNG, WebP, and GIF. The server derives the safe extension from file bytes and does not trust the client MIME type.
 
-- `image/jpeg`
-- `image/png`
-- `image/webp`
-- `image/gif`
+Maximum size: 5 MiB. The server identifies the format from file content, not the filename or client MIME type.
 
-Maximum size: 5 MB.
-
-Response: `200 OK`
+Response: `201 Created`
 
 ```json
 {
@@ -246,8 +244,8 @@ Errors:
 | Status | Meaning |
 | --- | --- |
 | `401` | Missing or invalid bearer token |
-| `413` | Image is empty or exceeds 5 MB |
-| `415` | Unsupported MIME type |
+| `413` | File exceeds 5 MiB or request exceeds the upload limit |
+| `415` | Content is not a valid JPEG, PNG, WebP, or GIF |
 | `422` | `image` multipart field is missing |
 
 ## Uploaded Files
@@ -269,22 +267,28 @@ https://orchid-api.onrender.com/uploads/8f0f...png
 The API allows a single configured `FRONTEND_ORIGIN` and sends CORS headers for credentials and these methods and headers:
 
 - Methods: `GET`, `POST`, `PUT`, `DELETE`
+- Preflight: `OPTIONS`
 - Headers: `Authorization`, `Content-Type`
 - Credentials: enabled
 
 Set `FRONTEND_ORIGIN` to the exact public frontend origin, for example `https://orchid.onrender.com`, without a trailing slash. If frontend and API are served by the same Render Web Service, the origin should be that Web Service URL.
 
-## Error Format
+## Errors and Caching
 
-Most API errors return a JSON detail value:
+Errors use this JSON shape and also include a top-level `detail` string for the current frontend client:
 
 ```json
 {
+  "error": {
+    "code": "unauthorized",
+    "message": "Sign in required.",
+    "details": []
+  },
   "detail": "Sign in required."
 }
 ```
 
-Flask may return an HTML response for unhandled route or server errors. Clients should treat non-`2xx` responses as failures and use `detail` when it is a string.
+Error codes are `validation_error`, `unauthorized`, `not_found`, `conflict`, `rate_limited`, `payload_too_large`, `unsupported_media_type`, and `server_error`. Validation errors include field-level entries in `details`. Unhandled server errors return a generic message without a stack trace. Auth responses and admin writes use `Cache-Control: no-store`; public product GET may use `Cache-Control: public, max-age=60`.
 
 ## Local cURL Examples
 

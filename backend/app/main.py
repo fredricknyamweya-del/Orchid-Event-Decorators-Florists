@@ -134,7 +134,9 @@ def create_app() -> Flask:
             candidate = frontend_directory / path
             if candidate.is_file():
                 return send_from_directory(frontend_directory, path)
-            return send_from_directory(frontend_directory, "index.html")
+            if route_path == "admin" or route_path.startswith("admin/"):
+                return send_from_directory(frontend_directory, "index.html")
+            abort(404)
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)

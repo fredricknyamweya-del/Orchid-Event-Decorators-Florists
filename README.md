@@ -123,10 +123,10 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Generate a password hash for the one admin account, then set `ADMIN_EMAIL`,
-`ADMIN_PASSWORD_HASH`, and a strong random `SECRET_KEY` in `backend/.env`.
-The hash command is shown in `backend/.env.example`. The API creates its
-catalogue table on startup. Add the initial products and start the API:
+Generate a password hash securely with `python scripts/hash_password.py`, then
+set `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, and a random `SECRET_KEY` of at least
+32 characters in `backend/.env`. The API does not create tables at startup.
+Apply the Alembic migration, seed missing fallback products, then start the API:
 
 ```bash
 alembic upgrade head
@@ -167,7 +167,8 @@ The site runs at http://localhost:5173.
 | `FRONTEND_ORIGIN` | No | `http://localhost:5173` | Single allowed CORS origin |
 | `UPLOAD_DIR` | No | `uploads` | Server-side product image directory |
 
-Startup fails if `SECRET_KEY`, `ADMIN_EMAIL`, or `ADMIN_PASSWORD_HASH` is empty.
+Startup fails if `SECRET_KEY`, `ADMIN_EMAIL`, or `ADMIN_PASSWORD_HASH` is empty,
+or if `SECRET_KEY` is shorter than 32 characters.
 
 ### Frontend: `frontend/.env`
 
@@ -177,10 +178,10 @@ Startup fails if `SECRET_KEY`, `ADMIN_EMAIL`, or `ADMIN_PASSWORD_HASH` is empty.
 | `VITE_WHATSAPP_NUMBER` | No | `254726794785` in business data | International WhatsApp digits |
 | `VITE_DEMO_AUTH` | No | Demo mode enabled | Set exactly to `false` to use backend authentication |
 
-When the backend is ready, set `VITE_DEMO_AUTH=false` in `frontend/.env` and
-restart Vite. Demo mode only stores the entered email in the current browser
-session; it never validates credentials and must not be used for a deployed
-admin dashboard.
+For backend authentication, set `VITE_DEMO_AUTH=false` in `frontend/.env` and
+restart Vite. Production frontend builds must also set `VITE_DEMO_AUTH=false`;
+otherwise demo mode only stores the entered email in the current browser
+session and does not validate credentials.
 
 Never commit `.env` files. Only the `.env.example` files are tracked.
 
@@ -229,7 +230,7 @@ Login JWTs expire after 8 hours. A `401` response removes the frontend session t
 | `POST` | `/api/products` | Bearer | `ProductInput` | `201`, `ProductRead` |
 | `PUT` | `/api/products/{product_id}` | Bearer | `ProductInput` | `200`, `ProductRead` |
 | `DELETE` | `/api/products/{product_id}` | Bearer | None | `204` |
-| `POST` | `/api/products/images` | Bearer | `multipart/form-data`, field `image` | `{ "image": "/uploads/<filename>" }` |
+| `POST` | `/api/products/images` | Bearer | `multipart/form-data`, field `image` | `201`, `{ "image": "/uploads/<filename>" }` |
 
 `ProductInput` and `ProductRead`:
 
@@ -245,15 +246,19 @@ Login JWTs expire after 8 hours. A `401` response removes the frontend session t
 }
 ```
 
-- `id`: 2-80 characters, lowercase slug pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`
+- `id`: 2-80 characters, lowercase slug pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`; `images` is reserved
 - `name`: 2-120 characters
 - `category`: exactly `bouquet` or `package`
-- `price`: integer from `0` through `10_000_000`
+- `price`: whole-KES integer from `0` through `10_000_000`; floats, numeric strings, and booleans are rejected
 - `image`: 1-500 characters
 - `description`: 2-500 characters
-- `includes`: array of up to 12 strings, or `null`
+- `includes`: `null` or an array of up to 12 non-empty strings, each at most 120 characters
 
-Image uploads accept JPEG, PNG, WebP, and GIF. Maximum size is 5 MB.
+All fields are required. Strings are trimmed and unknown fields are rejected. Product validation errors return `422` with field details. Products are listed as a plain array ordered by `created_at`, then ID. Create returns a `Location` header; duplicate IDs return `409`; ID changes on update return `422`.
+
+Image uploads accept valid JPEG, PNG, WebP, and GIF content up to 5 MiB. The server checks file content rather than trusting the filename or client MIME type. Uploaded files receive random names and are served from `/uploads`; unreferenced upload files are removed when products are updated or deleted.
+
+Errors use `{"error":{"code":"...","message":"...","details":[]}}` and also include a top-level `detail` string for the frontend client. Auth responses and admin writes are `no-store`; public product GET responses may be cached for 60 seconds. Login is limited to five attempts per IP per minute.
 
 The backend does not expose inquiry, order, payment, or review submission/moderation endpoints. Those frontend actions use WhatsApp links.
 
@@ -276,25 +281,27 @@ The backend does not expose inquiry, order, payment, or review submission/modera
 
 WhatsApp URLs use `https://wa.me/<digits>?text=<URL-encoded-message>`. The frontend reads `VITE_WHATSAPP_NUMBER` and falls back to `254726794785`. Delivery fees are not calculated or stored in the frontend and are confirmed during WhatsApp follow-up.
 
-The Flask server allows the configured `FRONTEND_ORIGIN`, credentials, `GET/POST/PUT/DELETE`, and `Authorization/Content-Type`. Uploaded files are served from `/uploads` and should use a persistent `UPLOAD_DIR` in deployment.
+The Flask server allows the configured `FRONTEND_ORIGIN`, credentials, `GET/POST/PUT/DELETE/OPTIONS`, and `Authorization/Content-Type`. Uploaded files are served from `/uploads` and should use a persistent `UPLOAD_DIR` in deployment.
 
 ## Database
 
 The default development database is SQLite at `sqlite:///./orchid.db`. Set `DATABASE_URL` to a PostgreSQL URL for hosted deployments.
 
-The `products` table contains:
+The `products` table is managed by Alembic and contains:
 
 | Column | Type | Constraints |
 | --- | --- | --- |
 | `id` | String(80) | Primary key |
 | `name` | String(120) | Not null |
-| `category` | String(20) | Not null, indexed |
-| `price` | Integer | Not null |
+| `category` | String(20) | Not null, indexed, restricted to `bouquet` or `package` |
+| `price` | Integer | Not null, constrained to values greater than or equal to zero |
 | `image` | String(500) | Not null |
 | `description` | String(500) | Not null |
 | `includes` | JSON | Nullable |
-| `created_at` | DateTime with timezone | Default UTC time |
-| `updated_at` | DateTime with timezone | UTC time, updated on change |
+| `created_at` | DateTime with timezone | UTC default |
+| `updated_at` | DateTime with timezone | UTC default, refreshed on SQLAlchemy update |
+
+SQLite is the default local database. PostgreSQL is configured with `DATABASE_URL`; see [docs/DATABASE.md](docs/DATABASE.md) for migration and dialect details.
 
 ## Useful Commands
 
@@ -316,7 +323,7 @@ The `products` table contains:
 ## Deployment
 
 - Frontend: run `npm run build` so `frontend/dist` is available.
-- Deployment can serve `frontend/dist` through the Flask app's SPA fallback. Direct `/admin` and `/admin/login` URLs return `index.html`; React Router then handles the route on the client.
+- When `frontend/dist/index.html` exists, Flask serves static files and returns it for direct `/admin` and `/admin/login` visits. API, uploads, and health paths remain Flask routes.
 - Deploy the Flask app with a production WSGI server such as Gunicorn. API and `/uploads` paths must remain handled by Flask rather than the frontend fallback.
 - Database: use managed PostgreSQL and set `DATABASE_URL`.
 - Uploaded images: persist `UPLOAD_DIR` across deployments.
