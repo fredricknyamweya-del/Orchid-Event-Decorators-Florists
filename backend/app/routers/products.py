@@ -1,4 +1,5 @@
 import re
+import zlib
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,13 +13,8 @@ from app.core.security import require_admin
 from app.models.product import Product
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
-IMAGE_TYPES = {
-    "image/jpeg": ".jpg",
-    "image/png": ".png",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PRODUCT_FIELDS = {
     "id",
     "name",
@@ -137,6 +133,86 @@ def product_validation_error(details):
     )
 
 
+def detect_image_extension(contents: bytes) -> str | None:
+    if contents.startswith(b"\xff\xd8\xff") and contents.endswith(b"\xff\xd9"):
+        return ".jpg"
+
+    if contents.startswith(PNG_SIGNATURE):
+        offset = len(PNG_SIGNATURE)
+        has_header = False
+        has_image_data = False
+        while offset + 12 <= len(contents):
+            chunk_length = int.from_bytes(contents[offset : offset + 4], "big")
+            chunk_type = contents[offset + 4 : offset + 8]
+            chunk_end = offset + 12 + chunk_length
+            if chunk_end > len(contents):
+                return None
+            chunk_data = contents[offset + 8 : offset + 8 + chunk_length]
+            chunk_crc = int.from_bytes(contents[offset + 8 + chunk_length : chunk_end], "big")
+            if zlib.crc32(chunk_type + chunk_data) & 0xFFFFFFFF != chunk_crc:
+                return None
+            if offset == len(PNG_SIGNATURE):
+                if chunk_type != b"IHDR" or chunk_length != 13:
+                    return None
+                has_header = True
+            elif chunk_type == b"IDAT":
+                has_image_data = True
+            elif chunk_type == b"IEND":
+                return (
+                    ".png"
+                    if chunk_length == 0
+                    and chunk_end == len(contents)
+                    and has_header
+                    and has_image_data
+                    else None
+                )
+            offset = chunk_end
+        return None
+
+    if contents.startswith((b"GIF87a", b"GIF89a")):
+        if len(contents) >= 14 and contents.endswith(b";"):
+            return ".gif"
+        return None
+
+    if (
+        len(contents) >= 20
+        and contents[:4] == b"RIFF"
+        and contents[8:12] == b"WEBP"
+    ):
+        riff_length = int.from_bytes(contents[4:8], "little") + 8
+        chunk_type = contents[12:16]
+        chunk_length = int.from_bytes(contents[16:20], "little")
+        chunk_end = 20 + chunk_length + (chunk_length % 2)
+        if (
+            riff_length == len(contents)
+            and chunk_type in {b"VP8 ", b"VP8L", b"VP8X"}
+            and chunk_end == len(contents)
+        ):
+            return ".webp"
+    return None
+
+
+def remove_unreferenced_upload(db, image_url: str, excluded_product_id: str | None = None):
+    prefix = "/uploads/"
+    if not image_url.startswith(prefix):
+        return
+
+    upload_root = Path(UPLOAD_DIR).resolve()
+    candidate = (upload_root / image_url[len(prefix) :]).resolve()
+    try:
+        candidate.relative_to(upload_root)
+    except ValueError:
+        return
+    if not candidate.is_file():
+        return
+
+    query = select(Product.id).where(Product.image == image_url)
+    if excluded_product_id is not None:
+        query = query.where(Product.id != excluded_product_id)
+    if db.scalar(query.limit(1)) is None:
+        candidate.unlink(missing_ok=True)
+
+
 @products_bp.get("")
 def list_products():
     with SessionLocal() as db:
@@ -151,19 +227,20 @@ def upload_image():
     if image is None:
         return jsonify(detail="An image file is required."), 422
 
-    extension = IMAGE_TYPES.get(image.mimetype)
-    if not extension:
-        return jsonify(detail="Use a JPEG, PNG, WebP, or GIF image."), 415
-
     contents = image.read(MAX_IMAGE_BYTES + 1)
-    if not contents or len(contents) > MAX_IMAGE_BYTES:
-        return jsonify(detail="Images must be smaller than 5 MB."), 413
+    if len(contents) > MAX_IMAGE_BYTES:
+        return jsonify(detail="Images must not exceed 5 MB."), 413
+    extension = detect_image_extension(contents)
+    if extension is None:
+        return jsonify(detail="Use a valid JPEG, PNG, WebP, or GIF image."), 415
 
     directory = Path(UPLOAD_DIR)
     directory.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid4().hex}{extension}"
     (directory / filename).write_bytes(contents)
-    return jsonify(image=f"/uploads/{filename}")
+    response = jsonify(image=f"/uploads/{filename}")
+    response.status_code = 201
+    return response
 
 
 @products_bp.post("")
@@ -208,10 +285,13 @@ def update_product(product_id: str):
                 [{"field": "id", "message": "Product ID cannot be changed."}]
             )
 
+        previous_image = record.image
         for key, value in product.items():
             setattr(record, key, value)
         db.commit()
         db.refresh(record)
+        if previous_image != record.image:
+            remove_unreferenced_upload(db, previous_image, excluded_product_id=record.id)
         return jsonify(product_dict(record))
 
 
@@ -222,6 +302,8 @@ def delete_product(product_id: str):
         record = db.get(Product, product_id)
         if not record:
             return jsonify(detail="Product not found."), 404
+        previous_image = record.image
         db.delete(record)
         db.commit()
+        remove_unreferenced_upload(db, previous_image)
         return "", 204

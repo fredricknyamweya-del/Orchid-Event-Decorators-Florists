@@ -43,7 +43,7 @@ def create_app() -> Flask:
     configure_logging()
 
     app = Flask(__name__)
-    app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+    app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024 + 64 * 1024
 
     CORS(
         app,
