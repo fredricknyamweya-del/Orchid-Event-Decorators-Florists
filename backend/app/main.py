@@ -1,9 +1,7 @@
-from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+from flask import Flask, send_from_directory
+from flask_cors import CORS
 
 from app.core.config import (
     ADMIN_EMAIL,
@@ -14,28 +12,26 @@ from app.core.config import (
 )
 from app.core.database import Base, engine
 from app.models.product import Product  # noqa: F401
-from app.routers.auth import router as auth_router
-from app.routers.products import router as products_router
+from app.routers.auth import auth_bp
+from app.routers.products import products_bp
 
 
-@asynccontextmanager
-async def lifespan(_: FastAPI):
+def create_app() -> Flask:
     if not SECRET_KEY or not ADMIN_EMAIL or not ADMIN_PASSWORD_HASH:
         raise RuntimeError(
             "Set SECRET_KEY, ADMIN_EMAIL, and ADMIN_PASSWORD_HASH before starting the API."
         )
-    Base.metadata.create_all(bind=engine)
-    yield
 
+    app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
-app = FastAPI(title="Orchid Florist API", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[FRONTEND_ORIGIN],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
-)
+    CORS(
+        app,
+        origins=[FRONTEND_ORIGIN],
+        supports_credentials=True,
+        methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
 Path(UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
