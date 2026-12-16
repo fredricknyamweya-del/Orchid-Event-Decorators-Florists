@@ -12,9 +12,7 @@ from app.core.config import (
     UPLOAD_DIR,
     validate_config,
 )
-from app.core.database import Base, engine
 from app.core.logging import configure_logging
-from app.models.product import Product  # noqa: F401
 from app.routers.auth import auth_bp
 from app.routers.products import products_bp
 
@@ -123,7 +121,6 @@ def create_app() -> Flask:
     def health():
         return {"status": "ok"}
 
-    Base.metadata.create_all(bind=engine)
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)
 

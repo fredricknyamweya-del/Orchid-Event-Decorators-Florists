@@ -1,95 +1,66 @@
-from app.core.database import Base, SessionLocal, engine
+import ast
+import re
+from pathlib import Path
+
+from app.core.database import SessionLocal
 from app.models.product import Product
 
 
-PRODUCTS = [
-    {
-        "id": "classic-red-roses",
-        "name": "Classic Red Roses",
-        "category": "bouquet",
-        "price": 4500,
-        "image": "/images/bouquets/classic-red-roses.jpg",
-        "description": "A timeless gathering of richly coloured red roses.",
-    },
-    {
-        "id": "blush-peonies",
-        "name": "Blush Peonies",
-        "category": "bouquet",
-        "price": 6500,
-        "image": "/images/bouquets/blush-peonies.jpg",
-        "description": "Soft blush peonies arranged with an airy, romantic feel.",
-    },
-    {
-        "id": "spring-tulips",
-        "name": "Spring Tulips",
-        "category": "bouquet",
-        "price": 3800,
-        "image": "/images/bouquets/spring-tulips.jpg",
-        "description": "Fresh seasonal tulips in a bright, joyful palette.",
-    },
-    {
-        "id": "white-lilies",
-        "name": "White Lilies",
-        "category": "bouquet",
-        "price": 4200,
-        "image": "/images/bouquets/white-lilies.jpg",
-        "description": "Elegant white lilies with a clean, graceful silhouette.",
-    },
-    {
-        "id": "sunshine-sunflowers",
-        "name": "Sunshine Sunflowers",
-        "category": "bouquet",
-        "price": 3500,
-        "image": "/images/bouquets/sunshine-sunflowers.jpg",
-        "description": "Golden sunflowers arranged to bring a little sunshine.",
-    },
-    {
-        "id": "purple-orchids",
-        "name": "Purple Orchids",
-        "category": "bouquet",
-        "price": 5500,
-        "image": "/images/bouquets/purple-orchids.jpg",
-        "description": "Sculptural purple orchids with a polished finish.",
-    },
-    {
-        "id": "thoughtful-moment",
-        "name": "Thoughtful Moment",
-        "category": "package",
-        "price": 6500,
-        "image": "/images/packages/thoughtful-moment.jpg",
-        "description": "A considered little collection for a meaningful day.",
-        "includes": ["Seasonal bouquet", "Handwritten message card"],
-    },
-    {
-        "id": "celebration-box",
-        "name": "Celebration Box",
-        "category": "package",
-        "price": 9500,
-        "image": "/images/packages/celebration-box.jpg",
-        "description": "A joyful gift set made for a special celebration.",
-        "includes": ["Signature bouquet", "Gift box", "Handwritten message card"],
-    },
-    {
-        "id": "orchid-keepsake",
-        "name": "Orchid Keepsake",
-        "category": "package",
-        "price": 12500,
-        "image": "/images/packages/orchid-keepsake.jpg",
-        "description": "A lasting gesture with elegant orchid stems.",
-        "includes": ["Potted orchid", "Ceramic planter", "Care card"],
-    },
-]
+PRODUCTS_SOURCE = (
+    Path(__file__).resolve().parents[2]
+    / "frontend"
+    / "src"
+    / "data"
+    / "products.js"
+)
+
+
+def load_products() -> list[dict]:
+    try:
+        source = PRODUCTS_SOURCE.read_text(encoding="utf-8")
+        products = []
+        for export_name, category in (("bouquets", "bouquet"), ("giftPackages", "package")):
+            match = re.search(
+                rf"export\s+const\s+{export_name}\s*=\s*(\[.*?\])\s*;",
+                source,
+                flags=re.DOTALL,
+            )
+            if not match:
+                raise ValueError(f"Could not find exported catalogue '{export_name}'.")
+
+            literal = match.group(1)
+            literal = re.sub(r"([{,]\s*)([A-Za-z_$][\w$]*)(\s*:)", r"\1'\2'\3", literal)
+            literal = re.sub(r"\bnull\b", "None", literal)
+            entries = ast.literal_eval(literal)
+            if not isinstance(entries, list) or any(not isinstance(item, dict) for item in entries):
+                raise ValueError(f"Catalogue export '{export_name}' is not an array of objects.")
+            for entry in entries:
+                products.append(
+                    {
+                        "id": entry["id"],
+                        "name": entry["name"],
+                        "category": category,
+                        "price": entry["price"],
+                        "image": entry["image"],
+                        "description": entry["description"],
+                        "includes": entry.get("includes"),
+                    }
+                )
+        return products
+    except (OSError, SyntaxError, ValueError, KeyError) as error:
+        raise RuntimeError(f"Could not parse frontend catalogue at {PRODUCTS_SOURCE}: {error}") from error
 
 
 def seed_products():
-    Base.metadata.create_all(bind=engine)
+    products = load_products()
     with SessionLocal() as db:
-        if db.query(Product).count():
-            print("Catalogue already contains products; no changes made.")
-            return
-        db.add_all(Product(**product) for product in PRODUCTS)
+        inserted = 0
+        for product in products:
+            if db.get(Product, product["id"]) is None:
+                db.add(Product(**product))
+                inserted += 1
         db.commit()
-        print(f"Added {len(PRODUCTS)} products to the catalogue.")
+        print(f"Added {inserted} missing products from the frontend catalogue.")
 
 
 if __name__ == "__main__":
