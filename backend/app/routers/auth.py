@@ -1,58 +1,54 @@
 from datetime import datetime, timedelta, timezone
 import hmac
+import re
 
 import bcrypt
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, EmailStr
+from flask import Blueprint, jsonify, request
 
 from app.core.config import ADMIN_EMAIL, ADMIN_PASSWORD_HASH, SECRET_KEY
 
-router = APIRouter(prefix="/api/auth", tags=["admin authentication"])
-bearer = HTTPBearer(auto_error=False)
+auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 
-class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str
-
-
-class LoginResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-
-
-def require_admin(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
-) -> str:
-    if not credentials or credentials.scheme.lower() != "bearer":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in required.")
+def require_admin() -> str:
+    authorization = request.headers.get("Authorization", "")
+    scheme, separator, token = authorization.partition(" ")
+    if not separator or scheme.lower() != "bearer" or not token:
+        return (jsonify(detail="Sign in required."), 401)
     try:
-        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=["HS256"])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
         subject = payload.get("sub")
         if subject != ADMIN_EMAIL:
             raise ValueError("Invalid token subject")
         return subject
     except (jwt.PyJWTError, ValueError):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired. Sign in again.")
+        return (jsonify(detail="Session expired. Sign in again."), 401)
 
 
-@router.post("/login", response_model=LoginResponse)
-def login(request: LoginRequest):
-    email_matches = hmac.compare_digest(request.email.lower(), ADMIN_EMAIL.lower())
+@auth_bp.post("/login")
+def login():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(detail="A JSON request body is required."), 422
+
+    email = body.get("email")
+    password = body.get("password")
+    if not isinstance(email, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        return jsonify(detail="A valid email address is required."), 422
+    if not isinstance(password, str):
+        return jsonify(detail="A password is required."), 422
+
+    email_matches = hmac.compare_digest(email.lower(), ADMIN_EMAIL.lower())
     try:
         password_matches = bcrypt.checkpw(
-            request.password.encode("utf-8"), ADMIN_PASSWORD_HASH.encode("utf-8")
+            password.encode("utf-8"), ADMIN_PASSWORD_HASH.encode("utf-8")
         )
     except ValueError:
         password_matches = False
 
     if not email_matches or not password_matches:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="The email or password is incorrect.",
-        )
+        return jsonify(detail="The email or password is incorrect."), 401
 
     token = jwt.encode(
         {
@@ -62,9 +58,12 @@ def login(request: LoginRequest):
         SECRET_KEY,
         algorithm="HS256",
     )
-    return LoginResponse(access_token=token)
+    return jsonify(access_token=token, token_type="bearer")
 
 
-@router.get("/me")
-def current_admin(admin: str = Depends(require_admin)):
-    return {"email": admin}
+@auth_bp.get("/me")
+def current_admin():
+    admin = require_admin()
+    if isinstance(admin, tuple):
+        return admin
+    return jsonify(email=admin)
