@@ -1,40 +1,83 @@
 # Orchid Event Decorators & Florists
 
-A light e-commerce website for a Nairobi florist. Customers browse bouquets and gift packages, then **order via WhatsApp** with a prefilled message listing their items. There is no online payment: the florist confirms each order and agrees payment with the customer on WhatsApp.
+A React storefront and FastAPI catalogue for a Nairobi florist. Customers browse bouquets and gift packages, build a cart, and continue to the florist through a prefilled WhatsApp message. There is no in-app card or M-Pesa payment flow; delivery fees and final payment are confirmed through WhatsApp.
 
 ## Features
 
-- Mobile-first, single-page storefront: Home, Shop (bouquets and gift packages), Portfolio, Our Story, Inquiry, Contact and Reviews
-- Cart side panel that sends the whole order to the florist with **Order via WhatsApp**
-- "Shop Now" and "Order via WhatsApp" buttons on every product card
-- Inquiry form for custom requests
-- Customer reviews with admin approval
-- Same-day delivery logic (orders before 12:00 noon, Africa/Nairobi time)
-- Admin dashboard for managing catalogue products, prices, and images
-- Inquiry notifications to the admin by email
+- Single-page storefront with Home, Shop, Portfolio, Our Story, Inquiry, Contact, and Reviews sections
+- Bouquets and gift-package catalogue tabs
+- Persistent browser cart with quantity controls and a WhatsApp order message
+- Same-day delivery cut-off at 12:00 noon in `Africa/Nairobi`
+- Inquiry and review forms that open prefilled WhatsApp messages
+- Google Maps location, phone, email, and WhatsApp contact actions
+- Light/dark theme persisted in `localStorage`
+- Admin sign-in and product catalogue management
+- FastAPI product and image APIs backed by SQLAlchemy
+- SQLite defaults for local development and PostgreSQL support through `DATABASE_URL`
 
-The admin sign-in defaults to a temporary **client-side demo mode** until the
-backend is ready. It accepts any valid email address with a non-empty password
-and is not an authentication or security boundary. Do not use demo mode in
-production.
+The frontend defaults to client-side demo admin mode. Demo mode accepts a valid email address and a non-empty password without verifying credentials. Set `VITE_DEMO_AUTH=false` before using the backend admin authentication.
 
-## Tech stack
+## Tech Stack
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React (Vite), JavaScript, Tailwind CSS |
-| Backend | Python, FastAPI, SQLAlchemy, Alembic |
-| Database | PostgreSQL |
+| Layer | Technology | Source |
+| --- | --- | --- |
+| Frontend | React `^19.0.0`, React DOM `^19.0.0`, React Router DOM `^7.0.0` | `frontend/package.json` |
+| Frontend build | Vite `^7.0.0`, `@vitejs/plugin-react` `^5.0.0` | `frontend/package.json`, `frontend/vite.config.js` |
+| Styling | Tailwind CSS `^4.0.0`, PostCSS `^8.4.0` | `frontend/package.json`, `frontend/postcss.config.js` |
+| Testing | Vitest `^5.1.2`, Testing Library | `frontend/package.json` |
+| Backend | Python `3.12`, FastAPI, Uvicorn | `backend/Pipfile`, `backend/requirements.txt` |
+| Database | SQLAlchemy `>=2.0`, Alembic, SQLite by default or PostgreSQL | `backend/app/core/database.py`, `backend/app/core/config.py` |
+| Authentication | PyJWT and bcrypt | `backend/app/routers/auth.py` |
 
-## Project structure
+Node.js `>=20` is required by `frontend/package.json`. Python `3.12` is declared in `backend/Pipfile`.
 
-```
+## Project Structure
+
+```text
 Orchid-Event-Decorators-Florists/
 ├── README.md
-├── .gitignore
-├── docs/              API, database and deployment notes
-├── frontend/          React app (src/components, context, hooks, pages/admin)
-└── backend/           FastAPI app (app/routers, models, schemas, services)
+├── docs/
+│   ├── API.md
+│   ├── DATABASE.md
+│   ├── DEPLOYMENT.md
+│   └── FRONTEND_AUDIT.md
+├── frontend/
+│   ├── public/images/
+│   │   ├── bouquets/
+│   │   ├── hero/
+│   │   ├── packages/
+│   │   ├── portfolio/
+│   │   └── story/
+│   └── src/
+│       ├── api.js
+│       ├── App.jsx
+│       ├── main.jsx
+│       ├── components/
+│       │   ├── forms/
+│       │   ├── layout/
+│       │   ├── sections/
+│       │   ├── shop/
+│       │   └── ui/
+│       ├── context/
+│       ├── data/
+│       ├── hooks/
+│       ├── pages/admin/
+│       ├── tests/
+│       └── utils/
+└── backend/
+    ├── alembic.ini
+    ├── requirements.txt
+    ├── Pipfile
+    ├── scripts/seed.py
+    ├── alembic/versions/
+    ├── tests/
+    └── app/
+        ├── main.py
+        ├── core/
+        ├── models/
+        ├── routers/
+        ├── schemas/
+        └── services/
 ```
 
 ## Prerequisites
@@ -43,7 +86,7 @@ Orchid-Event-Decorators-Florists/
 - Python 3.12
 - PostgreSQL 16 (local install or a hosted database such as Neon or Supabase)
 
-## Getting started
+## Getting Started
 
 ### 1. Clone the repository
 
@@ -111,25 +154,28 @@ npm run dev
 
 The site runs at http://localhost:5173.
 
-## Environment variables
+## Environment Variables
 
-### backend/.env
+### Backend: `backend/.env`
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | PostgreSQL connection, e.g. `postgresql+psycopg://localhost/orchid` |
-| `SECRET_KEY` | Long random string used to sign admin login tokens |
-| `FRONTEND_ORIGIN` | Allowed CORS origin, e.g. `http://localhost:5173` |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` | Email settings for admin alerts |
-| `ADMIN_NOTIFY_EMAIL` | Where new inquiry alerts are sent |
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | No | `sqlite:///./orchid.db` | SQLAlchemy database URL |
+| `SECRET_KEY` | Yes | Empty | Signs and verifies HS256 admin JWTs |
+| `ADMIN_EMAIL` | Yes | Empty | Only accepted admin email |
+| `ADMIN_PASSWORD_HASH` | Yes | Empty | bcrypt password hash for the admin |
+| `FRONTEND_ORIGIN` | No | `http://localhost:5173` | Single allowed CORS origin |
+| `UPLOAD_DIR` | No | `uploads` | Server-side product image directory |
 
-### frontend/.env
+Startup fails if `SECRET_KEY`, `ADMIN_EMAIL`, or `ADMIN_PASSWORD_HASH` is empty.
 
-| Variable | Purpose |
-| --- | --- |
-| `VITE_API_URL` | Backend URL, e.g. `http://localhost:8000` |
-| `VITE_WHATSAPP_NUMBER` | Business WhatsApp number in international format, e.g. `2547XXXXXXXX` |
-| `VITE_DEMO_AUTH` | Set to `false` to use backend authentication; defaults to `true` for local preview |
+### Frontend: `frontend/.env`
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `VITE_API_URL` | No | `http://localhost:8000` | FastAPI base URL |
+| `VITE_WHATSAPP_NUMBER` | No | `254726794785` in business data | International WhatsApp digits |
+| `VITE_DEMO_AUTH` | No | Demo mode enabled | Set exactly to `false` to use backend authentication |
 
 When the backend is ready, set `VITE_DEMO_AUTH=false` in `frontend/.env` and
 restart Vite. Demo mode only stores the entered email in the current browser
@@ -138,24 +184,143 @@ admin dashboard.
 
 Never commit `.env` files. Only the `.env.example` files are tracked.
 
-## Useful commands
+## Frontend Routes
+
+| Route | Component | Behavior |
+| --- | --- | --- |
+| `/` | Storefront | Rendered for every route not starting with `/admin` |
+| `*` | Storefront fallback | Unknown routes show the storefront |
+| `/admin/*` | Admin area | Without `orchid-admin-token`, renders login; with a token, renders the product catalogue manager |
+
+The storefront section anchors are `#home`, `#shop`, `#portfolio`, `#story`, `#inquiry`, `#contact`, and `#reviews`. There is no separate React route for `/admin/login`; `/admin/*` renders the login UI while the session token is absent.
+
+## API Endpoints
+
+Base URL: `VITE_API_URL` or `http://localhost:8000`.
+
+Authenticated endpoints expect:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+### Health
+
+| Method | Path | Auth | Success response |
+| --- | --- | --- | --- |
+| `GET` | `/health` | No | `{ "status": "ok" }` |
+
+### Admin authentication
+
+| Method | Path | Auth | Request body | Success response |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | No | `{ "email": "admin@example.com", "password": "..." }` | `{ "access_token": "...", "token_type": "bearer" }` |
+| `GET` | `/api/auth/me` | Bearer | None | `{ "email": "..." }` |
+
+Login JWTs expire after 8 hours. A `401` response removes the frontend session token and redirects an admin page to `/admin/login`.
+
+### Products
+
+| Method | Path | Auth | Request body | Success response |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/products` | No | None | `200`, `ProductRead[]` |
+| `POST` | `/api/products` | Bearer | `ProductInput` | `201`, `ProductRead` |
+| `PUT` | `/api/products/{product_id}` | Bearer | `ProductInput` | `200`, `ProductRead` |
+| `DELETE` | `/api/products/{product_id}` | Bearer | None | `204` |
+| `POST` | `/api/products/images` | Bearer | `multipart/form-data`, field `image` | `{ "image": "/uploads/<filename>" }` |
+
+`ProductInput` and `ProductRead`:
+
+```json
+{
+  "id": "classic-red-roses",
+  "name": "Classic Red Roses",
+  "category": "bouquet",
+  "price": 4500,
+  "image": "/uploads/example.jpg",
+  "description": "A timeless gathering of richly coloured red roses.",
+  "includes": null
+}
+```
+
+- `id`: 2-80 characters, lowercase slug pattern `^[a-z0-9]+(?:-[a-z0-9]+)*$`
+- `name`: 2-120 characters
+- `category`: exactly `bouquet` or `package`
+- `price`: integer from `0` through `10_000_000`
+- `image`: 1-500 characters
+- `description`: 2-500 characters
+- `includes`: array of up to 12 strings, or `null`
+
+Image uploads accept JPEG, PNG, WebP, and GIF. Maximum size is 5 MB.
+
+The backend does not expose inquiry, order, payment, or review submission/moderation endpoints. Those frontend actions use WhatsApp links.
+
+## Frontend Data and Storage
+
+- The fallback catalogue is in `frontend/src/data/products.js`.
+- Portfolio entries are in `frontend/src/data/portfolio.js`.
+- Sample reviews are in `frontend/src/data/reviews.js` and are always rendered.
+- Business facts and the WhatsApp number are in `frontend/src/data/business.js`.
+- Product category values are exactly `bouquet` and `package`.
+- The live `/api/products` response replaces fallback products in the storefront.
+
+| Key | Storage | Shape or purpose |
+| --- | --- | --- |
+| `orchid-florist-cart` | `localStorage` | `{ "items": [...] }` |
+| `orchid-theme` | `localStorage` | `light` or `dark` |
+| `orchid-admin-token` | `sessionStorage` | Backend JWT or `orchid-demo:` preview token |
+
+## WhatsApp and Uploads
+
+WhatsApp URLs use `https://wa.me/<digits>?text=<URL-encoded-message>`. The frontend reads `VITE_WHATSAPP_NUMBER` and falls back to `254726794785`. Delivery fees are not calculated or stored in the frontend and are confirmed during WhatsApp follow-up.
+
+The FastAPI server allows the configured `FRONTEND_ORIGIN`, credentials, `GET/POST/PUT/DELETE`, and `Authorization/Content-Type`. Uploaded files are mounted at `/uploads` and should use a persistent `UPLOAD_DIR` in deployment.
+
+## Database
+
+The default development database is SQLite at `sqlite:///./orchid.db`. Set `DATABASE_URL` to a PostgreSQL URL for hosted deployments.
+
+The `products` table contains:
+
+| Column | Type | Constraints |
+| --- | --- | --- |
+| `id` | String(80) | Primary key |
+| `name` | String(120) | Not null |
+| `category` | String(20) | Not null, indexed |
+| `price` | Integer | Not null |
+| `image` | String(500) | Not null |
+| `description` | String(500) | Not null |
+| `includes` | JSON | Nullable |
+| `created_at` | DateTime with timezone | Default UTC time |
+| `updated_at` | DateTime with timezone | UTC time, updated on change |
+
+## Useful Commands
 
 | Task | Command |
 | --- | --- |
-| Run backend tests | `cd backend && pytest` |
-| Lint backend | `cd backend && ruff check .` |
-| New migration | `cd backend && alembic revision --autogenerate -m "message"` |
-| Run frontend tests | `cd frontend && npm test` |
-| Lint frontend | `cd frontend && npm run lint` |
+| Start frontend | `cd frontend && npm run dev` |
 | Build frontend | `cd frontend && npm run build` |
+| Preview frontend build | `cd frontend && npm run preview` |
+| Test frontend | `cd frontend && npm test` |
+| Watch frontend tests | `cd frontend && npm run test:watch` |
+| Lint frontend | `cd frontend && npm run lint` |
+| Start backend | `cd backend && uvicorn app.main:app --reload --port 8000` |
+| Test backend | `cd backend && pytest` |
+| Lint backend | `cd backend && ruff check .` |
+| Run migrations | `cd backend && alembic upgrade head` |
+| Create migration | `cd backend && alembic revision --autogenerate -m "description"` |
+| Seed catalogue | `cd backend && python scripts/seed.py` |
 
 ## Deployment
 
-- **Frontend:** build with `npm run build` and host the `dist/` folder on a static host such as Netlify or Vercel. Set `VITE_API_URL` to the live API.
-- **Backend:** deploy the FastAPI app on a platform such as Render, Railway or Fly.io. Use `requirements.txt` for installs and run `alembic upgrade head` on each release.
-- **Database:** use a managed PostgreSQL service.
+- Frontend: run `npm run build` and deploy `frontend/dist` to a static host.
+- Backend: deploy FastAPI with Uvicorn or a compatible ASGI service.
+- Database: use managed PostgreSQL and set `DATABASE_URL`.
+- Uploaded images: persist `UPLOAD_DIR` across deployments.
+- Frontend: set `VITE_API_URL` to the public API origin and `VITE_DEMO_AUTH=false` for backend authentication.
+- CORS: set `FRONTEND_ORIGIN` to the exact public frontend origin.
 
-See `docs/DEPLOYMENT.md` for details.
+See `docs/DEPLOYMENT.md` for additional notes.
 
 ## Git workflow
 
@@ -165,6 +330,7 @@ See `docs/DEPLOYMENT.md` for details.
 
 ## Documentation
 
-- `docs/API.md`: endpoints and request and response shapes
-- `docs/DATABASE.md`: tables and relationships
-- `docs/DEPLOYMENT.md`: hosting and release steps
+- `docs/API.md`: API documentation
+- `docs/DATABASE.md`: database documentation
+- `docs/DEPLOYMENT.md`: deployment documentation
+- `docs/FRONTEND_AUDIT.md`: detailed frontend code audit
