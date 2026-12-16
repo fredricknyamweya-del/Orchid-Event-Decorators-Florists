@@ -5,17 +5,13 @@ from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 
 from app.core.config import (
-    ADMIN_EMAIL,
-    ADMIN_PASSWORD_HASH,
     FRONTEND_ORIGIN,
-    SECRET_KEY,
     UPLOAD_DIR,
     validate_config,
 )
 from app.core.logging import configure_logging
 from app.routers.auth import auth_bp
 from app.routers.products import products_bp
-
 
 HTTP_ERROR_CODES = {
     400: ("validation_error", "The request could not be processed."),
@@ -85,9 +81,7 @@ def create_app() -> Flask:
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
         path = request.path
-        if path == "/api/auth" or path.startswith("/api/auth/"):
-            response.headers["Cache-Control"] = "no-store"
-        elif path.startswith("/api/products") and request.method in {
+        if path == "/api/auth" or path.startswith("/api/auth/") or path.startswith("/api/products") and request.method in {
             "POST",
             "PUT",
             "DELETE",
