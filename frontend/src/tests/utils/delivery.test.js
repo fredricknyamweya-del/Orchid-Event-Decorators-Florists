@@ -32,10 +32,10 @@ describe("getSameDayCutoffMessage", () => {
     expect(getSameDayCutoffMessage()).toBe(sameDayMessage);
   });
 
-  it("should allow same-day delivery immediately before Nairobi midnight", () => {
+  it("should report the cut-off passed immediately before Nairobi midnight", () => {
     vi.setSystemTime(new Date("2026-12-15T20:59:59.000Z"));
 
-    expect(getSameDayCutoffMessage()).toBe(sameDayMessage);
+    expect(getSameDayCutoffMessage()).toBe(cutoffPassedMessage);
   });
 
   it("should return the after-cutoff wording at the Nairobi end of day", () => {
