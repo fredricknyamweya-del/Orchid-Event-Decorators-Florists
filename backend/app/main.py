@@ -33,12 +33,23 @@ def create_app() -> Flask:
         allow_headers=["Authorization", "Content-Type"],
     )
 
-Path(UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
-app.include_router(auth_router)
-app.include_router(products_router)
+    upload_directory = Path(UPLOAD_DIR)
+    upload_directory.mkdir(parents=True, exist_ok=True)
+
+    @app.get("/uploads/<path:filename>")
+    def uploaded_file(filename: str):
+        return send_from_directory(upload_directory, filename)
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok"}
+
+    Base.metadata.create_all(bind=engine)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(products_bp)
+    return app
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok"}
+app = create_app()
+
+
