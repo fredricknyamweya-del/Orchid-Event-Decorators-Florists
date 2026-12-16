@@ -84,7 +84,7 @@ Add these environment variables in the Render Web Service:
 | `FRONTEND_ORIGIN` | Yes | `https://<service>.onrender.com` |
 | `UPLOAD_DIR` | Recommended | `/var/data/uploads` when a disk is attached |
 
-`SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH` are required at startup. `DATABASE_URL` defaults to `sqlite:///./orchid.db`, `FRONTEND_ORIGIN` defaults to `http://localhost:5173`, and `UPLOAD_DIR` defaults to `uploads`. For production, configure a persistent database and upload directory explicitly.
+`SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH` are required at startup. `SECRET_KEY` must contain at least 32 characters. `DATABASE_URL` defaults to `sqlite:///./orchid.db`, `FRONTEND_ORIGIN` defaults to `http://localhost:5173`, and `UPLOAD_DIR` defaults to `uploads`. For production, configure a persistent database and upload directory explicitly.
 
 Generate `SECRET_KEY` locally if needed:
 
@@ -118,8 +118,6 @@ Vite variables are compiled into the frontend build, so redeploy after changing 
 
 The schema is managed by Alembic; the Flask app does not create tables at startup. Run migrations as a Render pre-deploy/one-off command:
 
-Run this as a Render pre-deploy/one-off command when migrations are available:
-
 ```bash
 cd backend && alembic upgrade head
 ```
@@ -130,7 +128,7 @@ Seed the frontend fallback catalogue after migration. The seed is idempotent and
 cd backend && python scripts/seed.py
 ```
 
-Seed behavior is idempotent: it adds products only when the catalogue table is empty.
+Running the seed again inserts any missing catalogue IDs and leaves existing product edits untouched.
 
 ## 6. Attach Persistent Storage for Uploads
 
