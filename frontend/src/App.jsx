@@ -18,8 +18,12 @@ import { useState } from "react";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 import Seo from "./components/Seo.jsx";
 import NotFound from "./pages/NotFound.jsx";
-import { business } from "./data/business.js";
-import { HOME_DESCRIPTION, HOME_TITLE } from "./seo/copy.js";
+import {
+  ADMIN_DESCRIPTION,
+  ADMIN_TITLE,
+  HOME_DESCRIPTION,
+  HOME_TITLE,
+} from "./seo/copy.js";
 import { businessJsonLd } from "./seo/jsonld.js";
 import AdminLogin from "./pages/admin/AdminLogin.jsx";
 import AdminLayout from "./pages/admin/AdminLayout.jsx";
@@ -77,9 +81,9 @@ function AdminArea({ requireLogin = false }) {
   return (
     <>
       <Seo
-        description={`${business.name} administration`}
+        description={ADMIN_DESCRIPTION}
         path={pathname}
-        title={`${business.name} Admin`}
+        title={ADMIN_TITLE}
         noindex
       />
       {requireLogin && token ? (

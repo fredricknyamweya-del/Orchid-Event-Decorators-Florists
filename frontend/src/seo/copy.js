@@ -10,3 +10,7 @@ export const HOME_DESCRIPTION =
 // [EDIT: proposed not-found title and description; approve before launch.]
 export const NOT_FOUND_TITLE = `Page not found | ${SITE_NAME}`;
 export const NOT_FOUND_DESCRIPTION = "This page could not be found.";
+
+// [EDIT: admin metadata is noindex; approve wording if it should be retained.]
+export const ADMIN_TITLE = `${SITE_NAME} Admin`;
+export const ADMIN_DESCRIPTION = `${SITE_NAME} administration`;

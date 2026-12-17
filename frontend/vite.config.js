@@ -1,4 +1,5 @@
-import { defineConfig, loadEnv } from "vitest/config";
+import { defineConfig } from "vitest/config";
+import { loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { business, SITE_NAME } from "./src/data/business.js";
 import { HOME_DESCRIPTION, HOME_TITLE } from "./src/seo/copy.js";
