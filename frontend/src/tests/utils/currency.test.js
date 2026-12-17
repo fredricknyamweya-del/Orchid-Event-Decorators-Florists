@@ -15,6 +15,11 @@ describe("formatCurrency", () => {
     expect(formatCurrency(-1500)).toBe("KSh -1,500");
   });
 
+  it("should format fractional amounts with up to two decimal places", () => {
+    expect(formatCurrency(1500.5)).toBe("KSh 1,500.5");
+    expect(formatCurrency(1500.567)).toBe("KSh 1,500.57");
+  });
+
   it("should coerce null and numeric strings to numbers", () => {
     expect(formatCurrency(null)).toBe("KSh 0");
     expect(formatCurrency("4500")).toBe("KSh 4,500");

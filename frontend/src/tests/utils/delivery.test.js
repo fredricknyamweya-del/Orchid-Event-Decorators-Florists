@@ -43,4 +43,14 @@ describe("getSameDayCutoffMessage", () => {
 
     expect(getSameDayCutoffMessage()).toBe(cutoffPassedMessage);
   });
+
+  it("should throw when the Nairobi hour cannot be determined", () => {
+    vi.spyOn(Intl, "DateTimeFormat").mockImplementation(() => ({
+      formatToParts: () => [],
+    }));
+
+    expect(() => getSameDayCutoffMessage()).toThrow(
+      "Unable to determine the current Africa/Nairobi time.",
+    );
+  });
 });

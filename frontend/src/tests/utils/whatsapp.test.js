@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { business } from "../../data/business.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 
 afterEach(() => {
@@ -20,6 +21,14 @@ describe("buildWhatsAppUrl", () => {
 
     expect(buildWhatsAppUrl("Hello")).toBe(
       `https://wa.me/254726794785?text=${encodeURIComponent("Hello")}`,
+    );
+  });
+
+  it("should report an error when no WhatsApp number is available", () => {
+    vi.spyOn(business, "whatsappNumber", "get").mockReturnValue("");
+
+    expect(() => buildWhatsAppUrl("Hello")).toThrow(
+      "WhatsApp number is missing. Set VITE_WHATSAPP_NUMBER in frontend/.env before opening WhatsApp.",
     );
   });
 
