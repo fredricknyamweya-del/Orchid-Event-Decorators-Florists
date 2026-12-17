@@ -1,4 +1,5 @@
 import { HOME_DESCRIPTION, HOME_TITLE } from "../seo/copy.js";
+import { SITE_NAME } from "../data/business.js";
 
 const DEFAULT_IMAGE = "/og-default.jpg";
 const configuredSiteUrl = import.meta.env.VITE_SITE_URL?.trim().replace(/\/+$/, "");
@@ -44,7 +45,7 @@ export default function Seo({
       <meta property="og:description" content={description} />
       <meta property="og:url" content={canonical} />
       <meta property="og:image" content={imageUrl} />
-      <meta property="og:site_name" content="Orchid Event Planners" />
+      <meta property="og:site_name" content={SITE_NAME} />
       <meta property="og:locale" content="en_KE" />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={title} />

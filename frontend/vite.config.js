@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, loadEnv } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { business, SITE_NAME } from "./src/data/business.js";
 import { HOME_DESCRIPTION, HOME_TITLE } from "./src/seo/copy.js";
@@ -16,8 +16,9 @@ function escapeHtml(value) {
   });
 }
 
-function seoFoundationPlugin() {
-  const configuredSiteUrl = process.env.VITE_SITE_URL?.trim().replace(/\/+$/, "");
+function seoFoundationPlugin(environmentSiteUrl) {
+  let configuredSiteUrl = environmentSiteUrl;
+  let isProductionBuild = false;
   const manifest = {
     name: SITE_NAME,
     short_name: SITE_NAME.split(" ")[0],
@@ -34,7 +35,11 @@ function seoFoundationPlugin() {
   return {
     name: "orchid-seo-foundation",
     configResolved(config) {
-      if (config.command === "build" && config.isProduction && !configuredSiteUrl) {
+      configuredSiteUrl =
+        configuredSiteUrl?.trim().replace(/\/+$/, "") ||
+        (config.command === "serve" ? "http://localhost:5173" : "");
+      isProductionBuild = config.command === "build" && config.isProduction;
+      if (isProductionBuild && !configuredSiteUrl) {
         console.error(
           "SEO CONFIGURATION ERROR: VITE_SITE_URL is missing for this production build.",
         );
@@ -79,8 +84,11 @@ function seoFoundationPlugin() {
   };
 }
 
-export default defineConfig({
-  plugins: [seoFoundationPlugin(), react()],
+export default defineConfig(({ mode }) => {
+  const environment = loadEnv(mode, process.cwd(), "");
+
+  return {
+  plugins: [seoFoundationPlugin(environment.VITE_SITE_URL), react()],
   test: {
     environment: "jsdom",
     globals: true,
@@ -102,4 +110,5 @@ export default defineConfig({
       reporter: ["text"],
     },
   },
+  };
 });
