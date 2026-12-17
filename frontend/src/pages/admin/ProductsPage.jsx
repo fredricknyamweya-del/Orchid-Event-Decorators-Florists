@@ -145,7 +145,7 @@ function ProductsPage() {
             <tbody>
               {visibleProducts.map((product) => (
                 <tr key={product.id}>
-                  <td><div className="admin-product-cell"><img alt="" src={productImageUrl(product.image)} /><span><strong>{product.name}</strong><small>{product.id}</small></span></div></td>
+                  <td><div className="admin-product-cell"><img alt={`${product.name} product thumbnail`} width="100" height="100" loading="lazy" decoding="async" src={productImageUrl(product.image)} /><span><strong>{product.name}</strong><small>{product.id}</small></span></div></td>
                   <td><span className="admin-category-pill">{product.category === "bouquet" ? "Bouquet" : "Gift package"}</span></td>
                   <td className="admin-product-price">{formatCurrency(product.price)}</td>
                   <td className="admin-product-description">{product.description}</td>
@@ -165,7 +165,7 @@ function ProductsPage() {
             <div className="admin-editor-header"><div><span className="admin-overline">{products.some((item) => item.id === editingProduct.id) ? "EDIT LISTING" : "NEW LISTING"}</span><h2 id="product-editor-title">{products.some((item) => item.id === editingProduct.id) ? "Update product" : "Add a product"}</h2></div><button aria-label="Close editor" className="admin-editor-close" onClick={() => setEditingProduct(null)} type="button">×</button></div>
             <form className="admin-product-form" onSubmit={handleSave}>
               <div className="admin-image-upload">
-                {editingProduct.image ? <img alt="Product preview" src={productImageUrl(editingProduct.image)} /> : <div className="admin-image-placeholder"><span aria-hidden="true">✿</span><small>Product image preview</small></div>}
+                {editingProduct.image ? <img alt={`${editingProduct.name || "Product"} preview`} width="800" height="1000" loading="lazy" decoding="async" src={productImageUrl(editingProduct.image)} /> : <div className="admin-image-placeholder"><span aria-hidden="true">✿</span><small>Product image preview</small></div>}
                 <div><strong>Product photograph</strong><small>JPEG, PNG, WebP or GIF · max 5 MB</small><button className="admin-upload-button" disabled={uploading} onClick={() => fileInput.current?.click()} type="button">{uploading ? "Uploading..." : "Choose an image"}</button><input accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={handleImageUpload} ref={fileInput} type="file" /></div>
               </div>
               <label>Product name<input autoFocus maxLength="120" onChange={(event) => setEditingProduct({ ...editingProduct, name: event.target.value, id: editingProduct.id || slugify(event.target.value) })} placeholder="e.g. Garden Rose Bouquet" required value={editingProduct.name} /></label>

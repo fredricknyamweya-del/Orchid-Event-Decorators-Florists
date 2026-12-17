@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin
+Disallow: /api
+
+# Replaced dynamically by the backend with SITE_URL in Stage 4.
+Sitemap: SITE_URL_PLACEHOLDER/sitemap.xml

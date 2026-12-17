@@ -25,6 +25,8 @@ export default function Hero() {
       <img
         src="/images/hero/hero-flowers.jpg"
         alt="Elegant bouquet of deep maroon roses"
+        width="1600"
+        height="2400"
         loading="eager"
         fetchPriority="high"
         className="hero-background-image absolute inset-0 size-full object-cover object-[68%_center]"

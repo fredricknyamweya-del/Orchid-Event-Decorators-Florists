@@ -42,6 +42,9 @@ function ProductCard({ product, onAddToCart }) {
           alt={`${product.name} floral arrangement`}
           className="product-image"
           loading="lazy"
+          decoding="async"
+          width="840"
+          height="1000"
           onError={() => setFailedImage(product.image)}
           src={productImageUrl(product.image)}
         />

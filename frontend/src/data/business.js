@@ -1,7 +1,9 @@
 const defaultWhatsAppNumber = "254726794785";
 
+export const SITE_NAME = "Orchid Event Planners";
+
 export const business = {
-  name: "Orchid Event Planners",
+  name: SITE_NAME,
   tagline: "Elegance in Every Event: Your Imagination, Our Creation",
   owner: "Faith Mwangi, Certified Florist, Event and Wedding Planner",
   description:

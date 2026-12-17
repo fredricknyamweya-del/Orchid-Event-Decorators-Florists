@@ -13,8 +13,14 @@ import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { ProductsProvider } from "./context/ProductsContext.jsx";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useState } from "react";
 import { useActiveSection } from "./hooks/useActiveSection.js";
+import Seo from "./components/Seo.jsx";
+import NotFound from "./pages/NotFound.jsx";
+import { business } from "./data/business.js";
+import { HOME_DESCRIPTION, HOME_TITLE } from "./seo/copy.js";
+import { businessJsonLd } from "./seo/jsonld.js";
 import AdminLogin from "./pages/admin/AdminLogin.jsx";
 import AdminLayout from "./pages/admin/AdminLayout.jsx";
 import ProductsPage from "./pages/admin/ProductsPage.jsx";
@@ -33,42 +39,59 @@ function Storefront() {
   const activeSection = useActiveSection(trackedSections);
 
   return (
-    <CartProvider>
-      <div className="min-h-screen bg-cream text-wine-brown">
-        <AnnouncementBar />
-        <Header activeSection={activeSection} />
-        <main>
-          <Hero />
-          <TrustStrip />
-          <Shop />
-          <Portfolio />
-          <OurStory />
-          <InquirySection />
-          <Contact />
-          <Reviews />
-        </main>
-        <Footer />
-        <CartDrawer />
-      </div>
-    </CartProvider>
+    <>
+      <Seo
+        description={HOME_DESCRIPTION}
+        jsonLd={businessJsonLd()}
+        path="/"
+        title={HOME_TITLE}
+      />
+      <CartProvider>
+        <div className="min-h-screen bg-cream text-wine-brown">
+          <AnnouncementBar />
+          <Header activeSection={activeSection} />
+          <main>
+            <Hero />
+            <TrustStrip />
+            <Shop />
+            <Portfolio />
+            <OurStory />
+            <InquirySection />
+            <Contact />
+            <Reviews />
+          </main>
+          <Footer />
+          <CartDrawer />
+        </div>
+      </CartProvider>
+    </>
   );
 }
 
 function AdminArea({ requireLogin = false }) {
+  const { pathname } = useLocation();
   const [token, setToken] = useState(() =>
     window.sessionStorage.getItem("orchid-admin-token"),
   );
 
-  if (requireLogin && token) {
-    return <Navigate to="/admin" replace />;
-  }
-
-  if (!token) return <AdminLogin onSignedIn={setToken} />;
-
   return (
-    <AdminLayout onSignOut={() => setToken(null)}>
-      <ProductsPage />
-    </AdminLayout>
+    <>
+      <Seo
+        description={`${business.name} administration`}
+        path={pathname}
+        title={`${business.name} Admin`}
+        noindex
+      />
+      {requireLogin && token ? (
+        <Navigate to="/admin" replace />
+      ) : !token ? (
+        <AdminLogin onSignedIn={setToken} />
+      ) : (
+        <AdminLayout onSignOut={() => setToken(null)}>
+          <ProductsPage />
+        </AdminLayout>
+      )}
+    </>
   );
 }
 
@@ -80,7 +103,7 @@ function App() {
         <Route path="/admin/login" element={<AdminArea requireLogin />} />
         <Route path="/admin" element={<AdminArea />} />
         <Route path="/admin/*" element={<AdminArea />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </ProductsProvider>
   );

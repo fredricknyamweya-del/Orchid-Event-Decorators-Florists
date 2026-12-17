@@ -1,7 +1,13 @@
 import { useState } from "react";
 import portfolioEvents from "../../data/portfolio.js";
 
-function PortfolioImage({ event }) {
+const imageDimensions = [
+  { width: 780, height: 1000 },
+  { width: 1100, height: 1000 },
+  { width: 920, height: 1000 },
+];
+
+function PortfolioImage({ event, index }) {
   const [imageFailed, setImageFailed] = useState(false);
 
   if (imageFailed) {
@@ -22,6 +28,9 @@ function PortfolioImage({ event }) {
       alt={event.description}
       className="portfolio-image"
       loading="lazy"
+      decoding="async"
+      width={imageDimensions[index % imageDimensions.length].width}
+      height={imageDimensions[index % imageDimensions.length].height}
       onError={() => setImageFailed(true)}
       src={event.image}
     />
@@ -52,9 +61,9 @@ function Portfolio() {
           </p>
         </div>
         <div className="portfolio-grid">
-          {portfolioEvents.map((event) => (
+          {portfolioEvents.map((event, index) => (
             <figure className="portfolio-card" key={event.id}>
-              <PortfolioImage event={event} />
+              <PortfolioImage event={event} index={index} />
               <figcaption className="portfolio-caption">
                 <span>{event.title}</span>
               </figcaption>

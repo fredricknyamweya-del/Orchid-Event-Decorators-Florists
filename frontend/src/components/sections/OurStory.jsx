@@ -21,6 +21,9 @@ function OurStory() {
             alt="Florist preparing a hand-tied bouquet in the Nairobi studio"
             className="story-image"
             loading="lazy"
+            decoding="async"
+            width="1100"
+            height="1000"
             onError={() => setImageFailed(true)}
             src={storyImage}
           />
