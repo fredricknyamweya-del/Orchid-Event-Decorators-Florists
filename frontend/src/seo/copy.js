@@ -14,3 +14,16 @@ export const NOT_FOUND_DESCRIPTION = "This page could not be found.";
 // [EDIT: admin metadata is noindex; approve wording if it should be retained.]
 export const ADMIN_TITLE = `${SITE_NAME} Admin`;
 export const ADMIN_DESCRIPTION = `${SITE_NAME} administration`;
+
+// [EDIT: proposed product and service title patterns; approve before launch.]
+export function productTitle(name) {
+  const suffix = ` | Flowers in Nairobi | ${SITE_NAME}`;
+  const availableNameLength = Math.max(1, 60 - suffix.length);
+  return `${name.slice(0, availableNameLength).trimEnd()}${suffix}`;
+}
+
+export function serviceTitle(name) {
+  const suffix = ` in Nairobi | ${SITE_NAME}`;
+  const availableNameLength = Math.max(1, 60 - suffix.length);
+  return `${name.slice(0, availableNameLength).trimEnd()}${suffix}`;
+}

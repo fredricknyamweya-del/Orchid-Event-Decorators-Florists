@@ -10,7 +10,7 @@ import { api } from "../api.js";
 import { bouquets, giftPackages } from "../data/products.js";
 
 const ProductsContext = createContext(null);
-const fallbackProducts = [
+export const fallbackProducts = [
   ...bouquets.map((product) => ({ ...product, category: "bouquet" })),
   ...giftPackages.map((product) => ({ ...product, category: "package" })),
 ];
