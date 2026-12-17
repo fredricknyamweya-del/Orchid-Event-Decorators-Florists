@@ -18,16 +18,19 @@ export const fallbackProducts = [
 export function ProductsProvider({ children }) {
   const [products, setProducts] = useState(fallbackProducts);
   const [catalogError, setCatalogError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
 
   const refreshProducts = useCallback(async (options) => {
     try {
       const result = await api.products(options);
       setProducts(result);
       setCatalogError("");
+      setIsLoading(false);
       return result;
     } catch (error) {
       if (!options?.signal?.aborted) {
         setCatalogError(error.message || "Could not load the product catalogue.");
+        setIsLoading(false);
       }
       throw error;
     }
@@ -44,8 +47,8 @@ export function ProductsProvider({ children }) {
   }, [refreshProducts]);
 
   const value = useMemo(
-    () => ({ products, catalogError, refreshProducts }),
-    [catalogError, products, refreshProducts],
+    () => ({ products, catalogError, isLoading, refreshProducts }),
+    [catalogError, isLoading, products, refreshProducts],
   );
   return (
     <ProductsContext.Provider value={value}>
