@@ -24,6 +24,8 @@ import {
   HOME_TITLE,
 } from "./seo/copy.js";
 import { businessJsonLd } from "./seo/jsonld.js";
+import FlowerPage from "./pages/FlowerPage.jsx";
+import ServicePage from "./pages/ServicePage.jsx";
 
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin.jsx"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
@@ -105,6 +107,8 @@ function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Storefront />} />
+          <Route path="/flowers/:slug" element={<FlowerPage />} />
+          <Route path="/services/:slug" element={<ServicePage />} />
           <Route path="/admin/login" element={<AdminArea requireLogin />} />
           <Route path="/admin" element={<AdminArea />} />
           <Route path="/admin/*" element={<AdminArea />} />

@@ -3,6 +3,7 @@ import { formatCurrency } from "../../utils/currency.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 import { business, createWhatsAppMessage } from "../../data/business.js";
 import { productImageUrl } from "../../api.js";
+import { Link } from "react-router-dom";
 
 function ProductCard({ product, onAddToCart }) {
   const [failedImage, setFailedImage] = useState(null);
@@ -38,20 +39,24 @@ function ProductCard({ product, onAddToCart }) {
           <span className="product-image-path">{product.image}</span>
         </div>
       ) : (
-        <img
-          alt={`${product.name} floral arrangement`}
-          className="product-image"
-          loading="lazy"
-          decoding="async"
-          width="840"
-          height="1000"
-          onError={() => setFailedImage(product.image)}
-          src={productImageUrl(product.image)}
-        />
+        <Link aria-label={`View ${product.name}`} to={`/flowers/${encodeURIComponent(product.id)}`}>
+          <img
+            alt={`${product.name} floral arrangement`}
+            className="product-image"
+            loading="lazy"
+            decoding="async"
+            width="840"
+            height="1000"
+            onError={() => setFailedImage(product.image)}
+            src={productImageUrl(product.image)}
+          />
+        </Link>
       )}
       <div className="product-card-content">
         <div className="product-card-title-row">
-          <h3>{product.name}</h3>
+          <h3>
+            <Link to={`/flowers/${encodeURIComponent(product.id)}`}>{product.name}</Link>
+          </h3>
           <span className="product-price">{formatCurrency(product.price)}</span>
         </div>
         <p className="product-description">{product.description}</p>
