@@ -92,7 +92,7 @@ def create_app() -> Flask:
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
         path = request.path
-        if path in ("/", "/index.html"):
+        if response.mimetype == "text/html":
             response.headers["Cache-Control"] = "no-cache"
         elif path.startswith("/assets/") and HASHED_ASSET_PATTERN.search(path):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"

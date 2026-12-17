@@ -1,3 +1,4 @@
+import gzip
 import struct
 import zlib
 from datetime import UTC, datetime, timedelta
@@ -72,6 +73,26 @@ def test_health_and_unknown_route_error_shape(client):
     assert response.get_json() == {"status": "ok"}
 
     assert_error(client.get("/missing-route"), 404, "not_found")
+
+
+def test_gzip_is_negotiated_for_large_text_responses(client):
+    body = "Orchid flowers for thoughtful celebrations. " * 20
+    client.application.add_url_rule(
+        "/__test/compressible",
+        view_func=lambda: body,
+    )
+
+    compressed = client.get(
+        "/__test/compressible",
+        headers={"Accept-Encoding": "gzip"},
+    )
+    assert compressed.headers["Content-Encoding"] == "gzip"
+    assert gzip.decompress(compressed.data).decode("utf-8") == body
+    assert "Accept-Encoding" in compressed.headers["Vary"]
+
+    uncompressed = client.get("/__test/compressible")
+    assert "Content-Encoding" not in uncompressed.headers
+    assert "Accept-Encoding" in uncompressed.headers["Vary"]
 
 
 def test_login_is_case_insensitive_and_returns_eight_hour_token(client):
