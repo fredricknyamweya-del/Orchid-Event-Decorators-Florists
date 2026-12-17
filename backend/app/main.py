@@ -1,3 +1,6 @@
+import gzip
+import hashlib
+import re
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, request, send_from_directory
@@ -23,6 +26,14 @@ HTTP_ERROR_CODES = {
     422: ("validation_error", "The request contains invalid data."),
     429: ("rate_limited", "Too many requests. Please try again later."),
 }
+HASHED_ASSET_PATTERN = re.compile(r"-[A-Za-z0-9_-]{8,}\.[^/]+$")
+COMPRESSIBLE_CONTENT_TYPES = (
+    "text/",
+    "application/json",
+    "application/javascript",
+    "application/xml",
+    "image/svg+xml",
+)
 
 
 def error_response(status: int, code: str, message: str, details=None):
@@ -81,6 +92,11 @@ def create_app() -> Flask:
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
         path = request.path
+        if path in ("/", "/index.html"):
+            response.headers["Cache-Control"] = "no-cache"
+        elif path.startswith("/assets/") and HASHED_ASSET_PATTERN.search(path):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+
         if path == "/api/auth" or path.startswith("/api/auth/") or path.startswith("/api/products") and request.method in {
             "POST",
             "PUT",
@@ -89,6 +105,30 @@ def create_app() -> Flask:
             response.headers["Cache-Control"] = "no-store"
         elif path == "/api/products" and request.method == "GET":
             response.headers["Cache-Control"] = "public, max-age=60"
+
+        content_type = response.mimetype or ""
+        is_compressible = any(
+            content_type.startswith(prefix) for prefix in COMPRESSIBLE_CONTENT_TYPES
+        )
+        if is_compressible and response.status_code not in (204, 206, 304):
+            response.vary.add("Accept-Encoding")
+        accepts_gzip = request.accept_encodings.quality("gzip") or 0
+        if (
+            request.method == "GET"
+            and accepts_gzip > 0
+            and is_compressible
+            and response.status_code not in (204, 206, 304)
+            and not response.headers.get("Content-Encoding")
+            and response.content_length is not None
+            and response.content_length >= 500
+        ):
+            response.direct_passthrough = False
+            body = response.get_data()
+            compressed_body = gzip.compress(body, mtime=0)
+            if len(compressed_body) < len(body):
+                response.set_data(compressed_body)
+                response.headers["Content-Encoding"] = "gzip"
+                response.set_etag(hashlib.sha256(compressed_body).hexdigest())
         return response
 
     @app.errorhandler(HTTPException)

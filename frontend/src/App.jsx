@@ -12,9 +12,8 @@ import Reviews from "./components/sections/Reviews.jsx";
 import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { ProductsProvider } from "./context/ProductsContext.jsx";
-import { Routes, Route, Navigate } from "react-router-dom";
-import { useLocation } from "react-router-dom";
-import { useState } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { lazy, Suspense, useState } from "react";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 import Seo from "./components/Seo.jsx";
 import NotFound from "./pages/NotFound.jsx";
@@ -25,9 +24,10 @@ import {
   HOME_TITLE,
 } from "./seo/copy.js";
 import { businessJsonLd } from "./seo/jsonld.js";
-import AdminLogin from "./pages/admin/AdminLogin.jsx";
-import AdminLayout from "./pages/admin/AdminLayout.jsx";
-import ProductsPage from "./pages/admin/ProductsPage.jsx";
+
+const AdminLogin = lazy(() => import("./pages/admin/AdminLogin.jsx"));
+const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
+const ProductsPage = lazy(() => import("./pages/admin/ProductsPage.jsx"));
 
 const trackedSections = [
   "home",
@@ -102,13 +102,15 @@ function AdminArea({ requireLogin = false }) {
 function App() {
   return (
     <ProductsProvider>
-      <Routes>
-        <Route path="/" element={<Storefront />} />
-        <Route path="/admin/login" element={<AdminArea requireLogin />} />
-        <Route path="/admin" element={<AdminArea />} />
-        <Route path="/admin/*" element={<AdminArea />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/" element={<Storefront />} />
+          <Route path="/admin/login" element={<AdminArea requireLogin />} />
+          <Route path="/admin" element={<AdminArea />} />
+          <Route path="/admin/*" element={<AdminArea />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
     </ProductsProvider>
   );
 }
