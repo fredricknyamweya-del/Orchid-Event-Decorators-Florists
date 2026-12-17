@@ -13,7 +13,7 @@ import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { ProductsProvider } from "./context/ProductsContext.jsx";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 import Seo from "./components/Seo.jsx";
 import NotFound from "./pages/NotFound.jsx";
@@ -30,6 +30,17 @@ import ServicePage from "./pages/ServicePage.jsx";
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin.jsx"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
 const ProductsPage = lazy(() => import("./pages/admin/ProductsPage.jsx"));
+
+function RouteHashScroller() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [hash, pathname]);
+
+  return null;
+}
 
 const trackedSections = [
   "home",
@@ -104,6 +115,7 @@ function AdminArea({ requireLogin = false }) {
 function App() {
   return (
     <ProductsProvider>
+      <RouteHashScroller />
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Storefront />} />

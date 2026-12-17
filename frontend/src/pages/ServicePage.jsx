@@ -12,6 +12,7 @@ export default function ServicePage() {
 
   if (!service) return <NotFound />;
 
+  // [EDIT: confirm the existing profile description for service snippets.]
   const description = business.description.slice(0, 150);
   const message = createWhatsAppMessage(`I'd like to plan ${service}.`);
 

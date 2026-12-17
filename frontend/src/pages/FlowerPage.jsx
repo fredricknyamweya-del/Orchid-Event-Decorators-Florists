@@ -39,6 +39,7 @@ export default function FlowerPage() {
     .filter((item) => item.id !== product.id)
     .slice(0, 3);
 
+  // [EDIT: confirm use of the product description in search snippets.]
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-5 py-10 sm:px-8 sm:py-16">
       <Seo
