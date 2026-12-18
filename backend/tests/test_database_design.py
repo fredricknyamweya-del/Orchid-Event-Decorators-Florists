@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.database import SessionLocal
 from app.models.catalogue import PackageItem, Product
+from app.core.database import Base
 from app.models.identity import RevokedToken
 
 
@@ -42,6 +43,26 @@ def test_package_items_limit_is_enforced():
         with pytest.raises(IntegrityError):
             db.commit()
         db.rollback()
+
+
+def test_published_at_is_set_when_published():
+    with SessionLocal() as db:
+        product = Product(slug="published-listener", kind="bouquet", name="Published Listener", description="A published listener test.", base_price_kes=100, status="published", published_at=None)
+        db.add(product)
+        db.commit()
+        assert product.published_at is not None
+
+
+def test_constraint_and_index_names_are_valid():
+    from sqlalchemy import CheckConstraint, Index
+    for table in Base.metadata.tables.values():
+        for constraint in table.constraints:
+            if isinstance(constraint, CheckConstraint):
+                assert len(constraint.name) <= 63
+                assert not constraint.name.startswith(f"ck_{table.name}_ck_")
+        for index in table.indexes:
+            if isinstance(index, Index):
+                assert len(index.name) <= 63
 
 
 def test_primary_key_update_is_forbidden():

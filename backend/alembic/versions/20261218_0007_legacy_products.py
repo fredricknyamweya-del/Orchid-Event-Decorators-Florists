@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import struct
 from pathlib import Path
 
@@ -40,6 +41,7 @@ def upgrade() -> None:
     if "legacy_products" not in inspect(bind).get_table_names():
         return
     rows = bind.execute(text("SELECT id, name, category, price, image, description, includes, created_at FROM legacy_products")).mappings()
+    ignored_bouquet_includes = []
     import os
     upload_root = Path(os.getenv("UPLOAD_DIR", "uploads")).resolve()
 
@@ -78,10 +80,22 @@ def upgrade() -> None:
                 includes = json.loads(includes)
             except json.JSONDecodeError:
                 includes = None
-        if row["category"] == "package" and isinstance(includes, list):
+        if row["category"] == "bouquet" and isinstance(includes, list) and includes:
+            ignored_bouquet_includes.append(slug)
+            logging.warning("Legacy bouquet %s has non-empty includes; those values were not migrated.", slug)
+        elif row["category"] == "package" and isinstance(includes, list):
             for sort_order, item in enumerate(includes[:12]):
                 if isinstance(item, str):
                     bind.execute(text("INSERT INTO package_items (product_id, item_name, quantity, sort_order) VALUES (:product_id, :item, 1, :sort_order)"), {"product_id": product_id, "item": item, "sort_order": sort_order})
+
+    if ignored_bouquet_includes:
+        report_path = Path(__file__).resolve().parents[2] / "migration_report_0007.txt"
+        report_path.write_text(
+            "Legacy bouquet rows with non-empty includes (not migrated):\n"
+            + "\n".join(ignored_bouquet_includes)
+            + "\n",
+            encoding="utf-8",
+        )
 
 
 def downgrade() -> None:

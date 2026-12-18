@@ -11,6 +11,7 @@ from pathlib import Path
 from flask import Flask, abort, jsonify, make_response, request, send_from_directory
 from flask_cors import CORS
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from werkzeug.exceptions import HTTPException
 
 from app.core.config import (
@@ -126,9 +127,9 @@ def create_app() -> Flask:
         try:
             with SessionLocal() as db:
                 db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
-            db.execute(delete(LoginAttempt).where(LoginAttempt.created_at < now - timedelta(days=30)))
-            db.execute(delete(NotificationOutbox).where(NotificationOutbox.status == "sent", NotificationOutbox.sent_at.is_not(None), NotificationOutbox.sent_at < now - timedelta(days=30)))
-            db.execute(delete(AnalyticsEvent).where(AnalyticsEvent.created_at < now - timedelta(days=395)))
+                db.execute(delete(LoginAttempt).where(LoginAttempt.created_at < now - timedelta(days=30)))
+                db.execute(delete(NotificationOutbox).where(NotificationOutbox.status == "sent", NotificationOutbox.sent_at.is_not(None), NotificationOutbox.sent_at < now - timedelta(days=30)))
+                db.execute(delete(AnalyticsEvent).where(AnalyticsEvent.created_at < now - timedelta(days=395)))
                 db.execute(delete(AuditLog).where(AuditLog.created_at < now - timedelta(days=730)))
                 db.commit()
         except (OperationalError, ProgrammingError) as error:
@@ -162,13 +163,13 @@ def create_app() -> Flask:
         try:
             with SessionLocal() as db:
                 assets = db.scalars(select(MediaAsset).where(MediaAsset.deleted_at.is_not(None))).all()
-            removed = 0
-            for asset in assets:
-                if asset.storage_provider == "local":
-                    path = Path(UPLOAD_DIR).resolve() / asset.storage_key.removeprefix("/uploads/")
-                    if path.is_file():
-                        path.unlink(missing_ok=True)
-                        removed += 1
+                removed = 0
+                for asset in assets:
+                    if asset.storage_provider == "local":
+                        path = Path(UPLOAD_DIR).resolve() / asset.storage_key.removeprefix("/uploads/")
+                        if path.is_file():
+                            path.unlink(missing_ok=True)
+                            removed += 1
                 db.commit()
         except (OperationalError, ProgrammingError) as error:
             if database_migration_error(error):
