@@ -18,8 +18,8 @@ class Admin(Base, TimestampMixin):
     last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     __table_args__ = (
         UniqueConstraint("email", name="uq_admins_email"),
-        CheckConstraint("length(full_name) BETWEEN 2 AND 100", name="ck_admins_full_name"),
-        CheckConstraint("role IN ('owner', 'editor')", name="ck_admins_role"),
+        CheckConstraint("length(full_name) BETWEEN 2 AND 100", name="full_name"),
+        CheckConstraint("role IN ('owner', 'editor')", name="role"),
     )
 
 
@@ -52,7 +52,7 @@ class AuditLog(Base, CreatedOnlyMixin):
     changes: Mapped[dict] = mapped_column(AuditPayload(), nullable=False, server_default="{}")
     ip_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     __table_args__ = (
-        CheckConstraint("action IN ('create','update','delete','login','logout','publish','moderate')", name="ck_audit_log_action"),
+        CheckConstraint("action IN ('create','update','delete','login','logout','publish','moderate')", name="action"),
         Index("ix_audit_log_entity", "entity_type", "entity_id", "created_at"),
         Index("ix_audit_log_actor_created", "actor_admin_id", "created_at"),
     )

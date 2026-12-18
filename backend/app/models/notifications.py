@@ -22,9 +22,9 @@ class NotificationOutbox(Base, TimestampMixin):
     order_request_id: Mapped[int | None] = mapped_column(big_int, ForeignKey("order_requests.id", ondelete="SET NULL", onupdate="NO ACTION"), nullable=True, index=True)
     sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     __table_args__ = (
-        CheckConstraint("channel IN ('email','whatsapp')", name="ck_notification_outbox_channel"),
-        CheckConstraint("status IN ('pending','sending','sent','failed')", name="ck_notification_outbox_status"),
-        CheckConstraint("attempts >= 0", name="ck_notification_outbox_attempts"),
-        CheckConstraint("(CASE WHEN inquiry_id IS NULL THEN 0 ELSE 1 END) + (CASE WHEN order_request_id IS NULL THEN 0 ELSE 1 END) <= 1", name="ck_notification_outbox_owner"),
+        CheckConstraint("channel IN ('email','whatsapp')", name="channel"),
+        CheckConstraint("status IN ('pending','sending','sent','failed')", name="status"),
+        CheckConstraint("attempts >= 0", name="attempts"),
+        CheckConstraint("(CASE WHEN inquiry_id IS NULL THEN 0 ELSE 1 END) + (CASE WHEN order_request_id IS NULL THEN 0 ELSE 1 END) <= 1", name="owner"),
         Index("ix_notification_outbox_due", "next_attempt_at", sqlite_where=text("status IN ('pending','failed')"), postgresql_where=text("status IN ('pending','failed')")),
     )

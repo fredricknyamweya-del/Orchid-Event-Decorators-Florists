@@ -22,11 +22,11 @@ class OrderRequest(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(Text, nullable=False, default="new")
     __table_args__ = (
         UniqueConstraint("public_ref", name="uq_order_requests_public_ref"),
-        CheckConstraint("delivery_fee_kes IS NULL OR delivery_fee_kes >= 0", name="ck_order_requests_delivery_fee"),
-        CheckConstraint("subtotal_kes >= 0", name="ck_order_requests_subtotal"),
-        CheckConstraint("card_message IS NULL OR length(card_message) <= 300", name="ck_order_requests_card_message"),
-        CheckConstraint("delivery_address IS NULL OR length(delivery_address) <= 300", name="ck_order_requests_address"),
-        CheckConstraint("status IN ('new','confirmed','delivered','cancelled')", name="ck_order_requests_status"),
+        CheckConstraint("delivery_fee_kes IS NULL OR delivery_fee_kes >= 0", name="delivery_fee"),
+        CheckConstraint("subtotal_kes >= 0", name="subtotal"),
+        CheckConstraint("card_message IS NULL OR length(card_message) <= 300", name="card_message"),
+        CheckConstraint("delivery_address IS NULL OR length(delivery_address) <= 300", name="address"),
+        CheckConstraint("status IN ('new','confirmed','delivered','cancelled')", name="status"),
         Index("ix_order_requests_status_created", "status", "created_at"),
     )
 
@@ -41,8 +41,8 @@ class OrderRequestItem(Base, TimestampMixin):
     unit_price_kes: Mapped[int] = mapped_column(Integer, nullable=False)
     quantity: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     __table_args__ = (
-        CheckConstraint("unit_price_kes >= 0", name="ck_order_request_items_price"),
-        CheckConstraint("quantity BETWEEN 1 AND 99", name="ck_order_request_items_quantity"),
+        CheckConstraint("unit_price_kes >= 0", name="price"),
+        CheckConstraint("quantity BETWEEN 1 AND 99", name="quantity"),
         Index("ix_order_request_items_product", "product_id"),
     )
 
@@ -56,8 +56,8 @@ class AnalyticsEvent(Base):
     session_hash: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[object] = mapped_column(UTCDateTime(), nullable=False, server_default=func.now())
     __table_args__ = (
-        CheckConstraint("event_type IN ('whatsapp_order_click','whatsapp_inquiry_click','call_click','directions_click')", name="ck_analytics_events_type"),
-        CheckConstraint("length(page_path) <= 200", name="ck_analytics_events_path"),
+        CheckConstraint("event_type IN ('whatsapp_order_click','whatsapp_inquiry_click','call_click','directions_click')", name="type"),
+        CheckConstraint("length(page_path) <= 200", name="path"),
         Index("ix_analytics_events_type_created", "event_type", "created_at"),
         Index("ix_analytics_events_product_created", "product_id", "created_at"),
     )
