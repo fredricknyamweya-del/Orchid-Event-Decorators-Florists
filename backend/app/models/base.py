@@ -48,7 +48,7 @@ class TimestampMixin:
 
 class CreatedOnlyMixin:
     created_at: Mapped[datetime] = mapped_column(
-        UTCDateTime(), nullable=False, server_default="now()"
+        UTCDateTime(), nullable=False, server_default=func.now()
     )
 
 
