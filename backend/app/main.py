@@ -3,6 +3,7 @@ import hashlib
 import html
 import json
 import re
+import sys
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from pathlib import Path
@@ -111,6 +112,10 @@ def create_app() -> Flask:
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024 + 64 * 1024
 
+    def database_migration_error(error):
+        message = str(error).lower()
+        return "no such table" in message or "undefinedtable" in message
+
     @app.cli.command("purge")
     def purge():
         from sqlalchemy import delete
@@ -118,13 +123,19 @@ def create_app() -> Flask:
         from app.models.orders import AnalyticsEvent
         from app.models.notifications import NotificationOutbox
         now = datetime.now(UTC)
-        with SessionLocal() as db:
-            db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
+        try:
+            with SessionLocal() as db:
+                db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
             db.execute(delete(LoginAttempt).where(LoginAttempt.created_at < now - timedelta(days=30)))
             db.execute(delete(NotificationOutbox).where(NotificationOutbox.status == "sent", NotificationOutbox.sent_at.is_not(None), NotificationOutbox.sent_at < now - timedelta(days=30)))
             db.execute(delete(AnalyticsEvent).where(AnalyticsEvent.created_at < now - timedelta(days=395)))
-            db.execute(delete(AuditLog).where(AuditLog.created_at < now - timedelta(days=730)))
-            db.commit()
+                db.execute(delete(AuditLog).where(AuditLog.created_at < now - timedelta(days=730)))
+                db.commit()
+        except (OperationalError, ProgrammingError) as error:
+            if database_migration_error(error):
+                print("Database is not migrated. Run: alembic upgrade head")
+                return
+            raise
         print("Retention purge complete")
 
     @app.cli.command("anonymise")
@@ -132,18 +143,25 @@ def create_app() -> Flask:
         from sqlalchemy import update
         from app.models.customers import Customer, Inquiry
         now = datetime.now(UTC)
-        with SessionLocal() as db:
-            db.execute(update(Inquiry).where(Inquiry.status == "closed", Inquiry.closed_at.is_not(None), Inquiry.closed_at < now - timedelta(days=730)).values(venue=None, preferences=None, details="Anonymised"))
-            db.execute(update(Customer).where(Customer.anonymized_at.is_(None)).values(full_name="Deleted customer", phone=None, email=None, anonymized_at=now))
-            db.commit()
+        try:
+            with SessionLocal() as db:
+                db.execute(update(Inquiry).where(Inquiry.status == "closed", Inquiry.closed_at.is_not(None), Inquiry.closed_at < now - timedelta(days=730)).values(venue=None, preferences=None, details="Anonymised"))
+                db.execute(update(Customer).where(Customer.anonymized_at.is_(None)).values(full_name="Deleted customer", phone=None, email=None, anonymized_at=now))
+                db.commit()
+        except (OperationalError, ProgrammingError) as error:
+            if database_migration_error(error):
+                print("Database is not migrated. Run: alembic upgrade head")
+                return
+            raise
         print("Anonymisation complete")
 
     @app.cli.command("orphan-files")
     def orphan_files():
         from sqlalchemy import select
         from app.models.media import MediaAsset
-        with SessionLocal() as db:
-            assets = db.scalars(select(MediaAsset).where(MediaAsset.deleted_at.is_not(None))).all()
+        try:
+            with SessionLocal() as db:
+                assets = db.scalars(select(MediaAsset).where(MediaAsset.deleted_at.is_not(None))).all()
             removed = 0
             for asset in assets:
                 if asset.storage_provider == "local":
@@ -151,7 +169,12 @@ def create_app() -> Flask:
                     if path.is_file():
                         path.unlink(missing_ok=True)
                         removed += 1
-            db.commit()
+                db.commit()
+        except (OperationalError, ProgrammingError) as error:
+            if database_migration_error(error):
+                print("Database is not migrated. Run: alembic upgrade head")
+                return
+            raise
         print(f"Removed {removed} orphan files")
 
     CORS(
