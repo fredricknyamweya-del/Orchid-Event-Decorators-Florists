@@ -54,6 +54,8 @@ dist/
 .pipenv/
 
 # ---------- Database ----------
+.env
+instance/
 *.sqlite3
 *.db
 pgdata/

@@ -6,9 +6,11 @@ flask-cors>=5.0
 gunicorn>=23.0
 
 # Database and migrations
-sqlalchemy>=2.0
-alembic>=1.13
-psycopg[binary]>=3.2
+SQLAlchemy==2.0.36
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.0.7
+alembic==1.14.0
+psycopg[binary]==3.2.3
 
 # Settings
 python-dotenv>=1.0
