@@ -30,9 +30,14 @@ export default function Seo({
   noindex = false,
   jsonLd,
   type = "website",
+  imageWidth,
+  imageHeight,
 }) {
   const canonical = absoluteUrl(path);
   const imageUrl = absoluteUrl(image);
+  const fallbackIsOgImage = image === DEFAULT_IMAGE;
+  const ogWidth = imageWidth || (fallbackIsOgImage ? 1200 : undefined);
+  const ogHeight = imageHeight || (fallbackIsOgImage ? 630 : undefined);
 
   return (
     <>
@@ -45,6 +50,8 @@ export default function Seo({
       <meta property="og:description" content={description} />
       <meta property="og:url" content={canonical} />
       <meta property="og:image" content={imageUrl} />
+      {ogWidth && <meta property="og:image:width" content={String(ogWidth)} />}
+      {ogHeight && <meta property="og:image:height" content={String(ogHeight)} />}
       <meta property="og:site_name" content={SITE_NAME} />
       <meta property="og:locale" content="en_KE" />
       <meta name="twitter:card" content="summary_large_image" />

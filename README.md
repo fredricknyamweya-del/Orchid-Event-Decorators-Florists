@@ -177,6 +177,9 @@ or if `SECRET_KEY` is shorter than 32 characters.
 | `VITE_API_URL` | No | `http://localhost:8000` | Flask API base URL |
 | `VITE_WHATSAPP_NUMBER` | No | `254726794785` in business data | International WhatsApp digits |
 | `VITE_DEMO_AUTH` | No | Demo mode enabled | Set exactly to `false` to use backend authentication |
+| `VITE_SITE_URL` | Production: Yes | `http://localhost:5173` | Public HTTPS origin for canonical and social URLs |
+
+In Flask, set `SITE_URL` to the same public HTTPS origin. The backend defaults it to `http://localhost:5173` for development and logs a loud warning when production configuration has no `SITE_URL`.
 
 For backend authentication, set `VITE_DEMO_AUTH=false` in `frontend/.env` and
 restart Vite. Production frontend builds must also set `VITE_DEMO_AUTH=false`;
@@ -196,6 +199,22 @@ Never commit `.env` files. Only the `.env.example` files are tracked.
 | `*` | Root redirect | Redirects unknown client routes to `/` |
 
 Routing is handled in the React BrowserRouter on the frontend. The storefront section anchors are `#home`, `#shop`, `#portfolio`, `#story`, `#inquiry`, `#contact`, and `#reviews`.
+
+## Social Preview Assets
+
+The manifest declares the Orchid name, light theme background and theme color, and icon paths `/icons/icon-192.png` and `/icons/icon-512.png`. The following image files must be supplied before launch:
+
+| Asset | Required size | Intended path |
+| --- | --- | --- |
+| OG fallback | `1200 × 630` px | `frontend/public/og-default.jpg` |
+| Favicon | `32 × 32` px | `frontend/public/favicon-32x32.png` |
+| Apple touch icon | `180 × 180` px | `frontend/public/apple-touch-icon.png` |
+| Manifest icon | `192 × 192` px | `frontend/public/icons/icon-192.png` |
+| Manifest icon | `512 × 512` px | `frontend/public/icons/icon-512.png` |
+
+Product previews use the product upload or public product image when it exists; otherwise they use `/og-default.jpg`. Only the 1200 × 630 fallback and explicitly confirmed dimensions include OG width and height tags.
+
+To test a link preview, send the public URL in WhatsApp and inspect the generated card, or paste the URL into the Facebook Sharing Debugger. Use one of the real public product URLs and refresh/rescrape after asset or metadata changes.
 
 ## API Endpoints
 

@@ -28,9 +28,13 @@ export default function FlowerPage() {
 
   const canonicalPath = `/flowers/${encodeURIComponent(product.id)}`;
   const image = productImageUrl(product.image);
-  const absoluteImage = image
-    ? new URL(image, `${getSiteUrl()}/`).href
-    : undefined;
+  const socialImage =
+    image && image.startsWith("/uploads/")
+      ? image
+      : image && image.startsWith("/images/") && !/^\/images\/(bouquets|packages)\//.test(image)
+        ? image
+        : "/og-default.jpg";
+  const absoluteImage = new URL(socialImage, `${getSiteUrl()}/`).href;
   const absolutePageUrl = new URL(canonicalPath, `${getSiteUrl()}/`).href;
   const orderMessage = createWhatsAppMessage(
     `I'd like to order: ${product.name} (${formatCurrency(product.price)}). Delivery area: ____ .`,
@@ -46,8 +50,10 @@ export default function FlowerPage() {
         title={productTitle(product.name)}
         description={product.description.slice(0, 150)}
         path={canonicalPath}
-        image={image || "/og-default.jpg"}
+        image={socialImage}
         type="product"
+        imageWidth={socialImage === "/og-default.jpg" ? 1200 : undefined}
+        imageHeight={socialImage === "/og-default.jpg" ? 630 : undefined}
         jsonLd={productJsonLd(
           product,
           absolutePageUrl,
