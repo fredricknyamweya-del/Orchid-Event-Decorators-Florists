@@ -229,6 +229,16 @@ def create_app() -> Flask:
     @app.errorhandler(HTTPException)
     def handle_http_error(error: HTTPException):
         status = error.code or 500
+        if status == 404 and not request.path.startswith("/api/"):
+            if spa_shell.is_file():
+                return render_spa(
+                    f"Page not found | {SITE_NAME}",
+                    "This page could not be found.",
+                    request.path,
+                    status=404,
+                    robots="noindex,nofollow",
+                )
+            return make_response("<!doctype html><html><body>Not found</body></html>", 404)
         code, message = HTTP_ERROR_CODES.get(
             status, ("server_error", "The request could not be completed.")
         )
@@ -558,7 +568,13 @@ def create_app() -> Flask:
                     f"/{route_path}",
                     robots="noindex,nofollow",
                 )
-            return error_response(404, "not_found", "The requested resource was not found.")
+            return render_spa(
+                f"Page not found | {SITE_NAME}",
+                "This page could not be found.",
+                f"/{route_path}",
+                status=404,
+                robots="noindex,nofollow",
+            )
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)

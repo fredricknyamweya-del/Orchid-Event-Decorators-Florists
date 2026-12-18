@@ -73,7 +73,9 @@ def test_health_and_unknown_route_error_shape(client):
     assert response.status_code == 200
     assert response.get_json() == {"status": "ok"}
 
-    assert_error(client.get("/missing-route"), 404, "not_found")
+    missing = client.get("/missing-route")
+    assert missing.status_code == 404
+    assert missing.mimetype == "text/html"
 
 
 def test_seo_unknown_and_admin_routes(client):
@@ -135,7 +137,7 @@ def test_product_seo_escapes_database_text(client, admin_headers):
     assert b'<script type="application/ld+json">' in response.data
     assert b'<script>alert("x")</script>' not in response.data
     assert b"</script><b>" not in response.data
-    assert b"<\/script><b>" not in response.data
+    assert rb"<\/script><b>" not in response.data
 
 
 def test_seo_canonical_and_head_support(client):
@@ -355,6 +357,7 @@ def test_product_trims_strings_and_accepts_boundary_values(client, admin_headers
             price=10_000_000,
             image=" /uploads/item.png ",
             description=" Valid description ",
+            category="package",
             includes=[" Included item "],
         ),
         headers=admin_headers,

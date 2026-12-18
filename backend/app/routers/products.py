@@ -143,6 +143,12 @@ def validate_product(body):
                 normalized_includes.append(item)
             product["includes"] = normalized_includes
 
+    if category == "bouquet" and isinstance(product["includes"], list) and product["includes"]:
+        errors.append({
+            "field": "includes",
+            "message": "Bouquets cannot have package items.",
+        })
+
     if errors:
         return None, errors
     return product, None
