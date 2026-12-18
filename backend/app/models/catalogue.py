@@ -1,0 +1,128 @@
+from datetime import datetime
+
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, SmallInteger, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.database import Base
+from app.models.base import TimestampMixin, UTCDateTime, big_int
+
+
+class Occasion(Base, TimestampMixin):
+    __tablename__ = "occasions"
+    id: Mapped[int] = mapped_column(big_int, primary_key=True, autoincrement=True)
+    slug: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    __table_args__ = (
+        UniqueConstraint("slug", name="uq_occasions_slug"),
+        CheckConstraint("slug GLOB '[a-z0-9]*'", name="ck_occasions_slug_sqlite_placeholder"),
+        CheckConstraint("char_length(name) BETWEEN 2 AND 60", name="ck_occasions_name"),
+    )
+
+
+class Flower(Base, TimestampMixin):
+    __tablename__ = "flowers"
+    id: Mapped[int] = mapped_column(big_int, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_flowers_name"),
+        CheckConstraint("char_length(name) BETWEEN 2 AND 60", name="ck_flowers_name"),
+    )
+
+
+class Product(Base, TimestampMixin):
+    __tablename__ = "products"
+    id: Mapped[int] = mapped_column(big_int, primary_key=True, autoincrement=True)
+    slug: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    base_price_kes: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="draft")
+    is_sold_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    __table_args__ = (
+        CheckConstraint("slug <> 'images'", name="ck_products_slug_reserved"),
+        CheckConstraint("kind IN ('bouquet','package')", name="ck_products_kind"),
+        CheckConstraint("char_length(name) BETWEEN 2 AND 120", name="ck_products_name"),
+        CheckConstraint("char_length(description) BETWEEN 2 AND 2000", name="ck_products_description"),
+        CheckConstraint("base_price_kes BETWEEN 0 AND 10000000", name="ck_products_price"),
+        CheckConstraint("status IN ('draft','published','archived')", name="ck_products_status"),
+        CheckConstraint("status <> 'published' OR published_at IS NOT NULL", name="ck_products_published"),
+        Index("uq_products_slug", "slug", unique=True, sqlite_where="deleted_at IS NULL", postgresql_where="deleted_at IS NULL"),
+        Index("ix_products_public", "status", "kind", "sort_order", "id", sqlite_where="deleted_at IS NULL", postgresql_where="deleted_at IS NULL"),
+        Index("ix_products_featured", "id", sqlite_where="is_featured", postgresql_where="is_featured"),
+    )
+
+
+class ProductVariant(Base, TimestampMixin):
+    __tablename__ = "product_variants"
+    id: Mapped[int] = mapped_column(big_int, primary_key=True, autoincrement=True)
+    product_id: Mapped[int] = mapped_column(big_int, ForeignKey("products.id", ondelete="CASCADE", onupdate="NO ACTION"), nullable=False, index=True)
+    label: Mapped[str] = mapped_column(Text, nullable=False)
+    price_kes: Mapped[int] = mapped_column(Integer, nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    __table_args__ = (
+        CheckConstraint("char_length(label) BETWEEN 1 AND 40", name="ck_product_variants_label"),
+        CheckConstraint("price_kes BETWEEN 0 AND 10000000", name="ck_product_variants_price"),
+        Index("uq_product_variants_label", "product_id", "label", unique=True, sqlite_where="deleted_at IS NULL", postgresql_where="deleted_at IS NULL"),
+        Index("uq_product_variants_default", "product_id", unique=True, sqlite_where="is_default AND deleted_at IS NULL", postgresql_where="is_default AND deleted_at IS NULL"),
+    )
+
+
+class ProductImage(Base):
+    __tablename__ = "product_images"
+    product_id: Mapped[int] = mapped_column(big_int, ForeignKey("products.id", ondelete="CASCADE", onupdate="NO ACTION"), primary_key=True)
+    media_asset_id: Mapped[int] = mapped_column(big_int, ForeignKey("media_assets.id", ondelete="RESTRICT", onupdate="NO ACTION"), primary_key=True, index=True)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    __table_args__ = (
+        CheckConstraint("sort_order >= 0", name="ck_product_images_sort"),
+        Index("uq_product_images_order", "product_id", "sort_order", unique=True, sqlite_where=None, postgresql_where=None),
+    )
+
+
+class ProductOccasion(Base):
+    __tablename__ = "product_occasions"
+    product_id: Mapped[int] = mapped_column(big_int, ForeignKey("products.id", ondelete="CASCADE", onupdate="NO ACTION"), primary_key=True)
+    occasion_id: Mapped[int] = mapped_column(big_int, ForeignKey("occasions.id", ondelete="RESTRICT", onupdate="NO ACTION"), primary_key=True, index=True)
+    __table_args__ = (Index("ix_product_occasions_filter", "occasion_id", "product_id"),)
+
+
+class ProductFlower(Base):
+    __tablename__ = "product_flowers"
+    product_id: Mapped[int] = mapped_column(big_int, ForeignKey("products.id", ondelete="CASCADE", onupdate="NO ACTION"), primary_key=True)
+    flower_id: Mapped[int] = mapped_column(big_int, ForeignKey("flowers.id", ondelete="RESTRICT", onupdate="NO ACTION"), primary_key=True, index=True)
+    stem_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    __table_args__ = (CheckConstraint("stem_count IS NULL OR stem_count > 0", name="ck_product_flowers_stems"), Index("ix_product_flowers_filter", "flower_id", "product_id"))
+
+
+class PackageItem(Base, TimestampMixin):
+    __tablename__ = "package_items"
+    id: Mapped[int] = mapped_column(big_int, primary_key=True, autoincrement=True)
+    product_id: Mapped[int] = mapped_column(big_int, ForeignKey("products.id", ondelete="CASCADE", onupdate="NO ACTION"), nullable=False, index=True)
+    item_name: Mapped[str] = mapped_column(Text, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    __table_args__ = (
+        CheckConstraint("char_length(item_name) BETWEEN 1 AND 120", name="ck_package_items_name"),
+        CheckConstraint("quantity >= 1", name="ck_package_items_quantity"),
+        Index("ix_package_items_product_sort", "product_id", "sort_order"),
+    )
+
+
+class ProductPriceHistory(Base):
+    __tablename__ = "product_price_history"
+    id: Mapped[int] = mapped_column(big_int, primary_key=True, autoincrement=True)
+    product_id: Mapped[int] = mapped_column(big_int, ForeignKey("products.id", ondelete="CASCADE", onupdate="NO ACTION"), nullable=False, index=True)
+    variant_id: Mapped[int | None] = mapped_column(big_int, ForeignKey("product_variants.id", ondelete="SET NULL", onupdate="NO ACTION"), nullable=True, index=True)
+    old_price_kes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    new_price_kes: Mapped[int] = mapped_column(Integer, nullable=False)
+    changed_by_admin_id: Mapped[int | None] = mapped_column(big_int, ForeignKey("admins.id", ondelete="SET NULL", onupdate="NO ACTION"), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, server_default="now()")
+    __table_args__ = (CheckConstraint("new_price_kes >= 0", name="ck_product_price_history_new"), Index("ix_product_price_history_product_created", "product_id", "created_at"))
