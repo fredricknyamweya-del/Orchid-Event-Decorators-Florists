@@ -35,7 +35,7 @@ def run_migrations_online() -> None:
         poolclass=pool.StaticPool if "mode=memory" in DATABASE_URL else pool.NullPool,
         connect_args=connect_args,
     )
-    with connectable.connect() as connection:
+    with engine.connect() as connection:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
