@@ -348,6 +348,32 @@ def test_product_validation_rejects_every_invalid_field(client, admin_headers):
     assert any(detail["field"] == "image" for detail in error["error"]["details"])
 
 
+def test_package_and_bouquet_includes(client, admin_headers):
+    package = client.post(
+        "/api/products",
+        json=product(id="package-includes", category="package", includes=["Chocolate", "Candles"]),
+        headers=admin_headers,
+    )
+    assert package.status_code == 201
+    assert package.get_json()["includes"] == ["Chocolate", "Candles"]
+
+    bouquet = client.post(
+        "/api/products",
+        json=product(id="bouquet-no-includes", category="bouquet", includes=None),
+        headers=admin_headers,
+    )
+    assert bouquet.status_code == 201
+    assert bouquet.get_json()["includes"] is None
+
+    invalid_bouquet = client.post(
+        "/api/products",
+        json=product(id="invalid-bouquet", category="bouquet", includes=["Chocolate"]),
+        headers=admin_headers,
+    )
+    assert invalid_bouquet.status_code == 422
+    assert "Bouquets cannot have package items" in str(invalid_bouquet.get_json())
+
+
 def test_product_trims_strings_and_accepts_boundary_values(client, admin_headers):
     response = client.post(
         "/api/products",
