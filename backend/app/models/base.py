@@ -42,7 +42,7 @@ class TimestampMixin:
         UTCDateTime(), nullable=False, server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
-        UTCDateTime(), nullable=False, server_default=func.now(), onupdate=func.now
+        UTCDateTime(), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
 
