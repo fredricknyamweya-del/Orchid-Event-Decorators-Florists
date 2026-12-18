@@ -62,6 +62,20 @@ def upgrade() -> None:
         op.execute("CREATE TRIGGER tr_package_items_check BEFORE INSERT OR UPDATE ON package_items FOR EACH ROW EXECUTE FUNCTION package_items_check()")
         op.execute("CREATE TRIGGER tr_inquiry_media_check BEFORE INSERT ON inquiry_media FOR EACH ROW EXECUTE FUNCTION inquiry_media_check()")
         op.execute("CREATE OR REPLACE FUNCTION next_order_ref() RETURNS text AS $$ DECLARE n bigint; BEGIN n := nextval('order_ref_seq'); RETURN 'OR-' || to_char(extract(year from now())::int, 'FM0000') || '-' || lpad(n::text, 6, '0'); END; $$ LANGUAGE plpgsql")
+        op.execute("ALTER TABLE order_requests ALTER COLUMN public_ref SET DEFAULT next_order_ref()")
+        op.execute("""
+        CREATE OR REPLACE FUNCTION validate_slug() RETURNS trigger AS $$
+        BEGIN
+          IF NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' THEN
+            RAISE EXCEPTION 'invalid slug';
+          END IF;
+          RETURN NEW;
+        END;
+        $$ LANGUAGE plpgsql;
+        """)
+        op.execute("CREATE TRIGGER tr_products_slug BEFORE INSERT OR UPDATE OF slug ON products FOR EACH ROW EXECUTE FUNCTION validate_slug()")
+        op.execute("CREATE TRIGGER tr_services_slug BEFORE INSERT OR UPDATE OF slug ON services FOR EACH ROW EXECUTE FUNCTION validate_slug()")
+        op.execute("CREATE TRIGGER tr_occasions_slug BEFORE INSERT OR UPDATE OF slug ON occasions FOR EACH ROW EXECUTE FUNCTION validate_slug()")
     else:
         op.execute("CREATE TABLE IF NOT EXISTS order_ref_counter (id integer PRIMARY KEY CHECK (id = 1), last_number integer NOT NULL DEFAULT 0)")
         op.execute("INSERT OR IGNORE INTO order_ref_counter(id, last_number) VALUES (1, 0)")
@@ -73,6 +87,9 @@ def upgrade() -> None:
         op.execute("CREATE TRIGGER IF NOT EXISTS tr_package_items_kind BEFORE INSERT ON package_items WHEN (SELECT kind FROM products WHERE id = NEW.product_id) IS NOT 'package' BEGIN SELECT RAISE(ABORT, 'package_items require a package'); END")
         op.execute("CREATE TRIGGER IF NOT EXISTS tr_package_items_limit BEFORE INSERT ON package_items WHEN (SELECT count(*) FROM package_items WHERE product_id = NEW.product_id) >= 12 BEGIN SELECT RAISE(ABORT, 'package has more than 12 items'); END")
         op.execute("CREATE TRIGGER IF NOT EXISTS tr_inquiry_media_origin BEFORE INSERT ON inquiry_media WHEN (SELECT origin FROM media_assets WHERE id = NEW.media_asset_id) IS NOT 'customer' BEGIN SELECT RAISE(ABORT, 'inquiry media must be customer-origin'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_products_slug BEFORE INSERT ON products WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_services_slug BEFORE INSERT ON services WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_occasions_slug BEFORE INSERT ON occasions WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
 
 
 def downgrade() -> None:

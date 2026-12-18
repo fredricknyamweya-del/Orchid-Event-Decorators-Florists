@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, SmallInteger, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, SmallInteger, Text, UniqueConstraint, event, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -29,6 +29,18 @@ class OrderRequest(Base, TimestampMixin):
         CheckConstraint("status IN ('new','confirmed','delivered','cancelled')", name="status"),
         Index("ix_order_requests_status_created", "status", "created_at"),
     )
+
+
+@event.listens_for(OrderRequest, "before_insert")
+def set_order_public_ref(_mapper, connection, target):
+    if target.public_ref:
+        return
+    if connection.dialect.name == "postgresql":
+        target.public_ref = connection.scalar(__import__("sqlalchemy").text("SELECT next_order_ref()"))
+    else:
+        row = connection.execute(__import__("sqlalchemy").text("UPDATE order_ref_counter SET last_number = last_number + 1 WHERE id = 1 RETURNING last_number")).scalar_one()
+        year = datetime.now(UTC).year
+        target.public_ref = f"OR-{year}-{row:06d}"
 
 
 class OrderRequestItem(Base, TimestampMixin):

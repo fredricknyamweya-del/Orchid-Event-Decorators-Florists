@@ -17,6 +17,8 @@ class Occasion(Base, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("slug", name="uq_occasions_slug"),
         CheckConstraint("length(slug) BETWEEN 2 AND 80", name="slug_length"),
+        CheckConstraint("slug <> 'images'", name="slug_reserved"),
+        CheckConstraint("slug NOT LIKE '% %'", name="slug_format"),
         CheckConstraint("length(name) BETWEEN 2 AND 60", name="name"),
     )
 
@@ -48,6 +50,7 @@ class Product(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint("length(slug) BETWEEN 2 AND 80", name="slug_length"),
         CheckConstraint("slug <> 'images'", name="slug_reserved"),
+        CheckConstraint("slug NOT LIKE '% %'", name="slug_format"),
         CheckConstraint("kind IN ('bouquet','package')", name="kind"),
         CheckConstraint("length(name) BETWEEN 2 AND 120", name="name"),
         CheckConstraint("length(description) BETWEEN 2 AND 2000", name="description"),
@@ -91,7 +94,7 @@ class ProductImage(Base):
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     __table_args__ = (
         CheckConstraint("sort_order >= 0", name="sort"),
-        Index("uq_product_images_order", "product_id", "sort_order", unique=True, sqlite_where=None, postgresql_where=None),
+        UniqueConstraint("product_id", "sort_order", name="product_images_order", deferrable=True, initially="deferred"),
     )
 
 

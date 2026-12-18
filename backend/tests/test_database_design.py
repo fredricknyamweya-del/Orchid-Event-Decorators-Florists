@@ -58,13 +58,11 @@ def test_constraint_and_index_names_are_valid():
     names = set()
     for table in Base.metadata.tables.values():
         for constraint in table.constraints:
-            if isinstance(constraint, CheckConstraint):
+            if constraint.name:
                 assert len(constraint.name) <= 63
                 assert not constraint.name.startswith(f"ck_{table.name}_ck_")
                 assert constraint.name not in names
                 names.add(constraint.name)
-            if constraint.name:
-                assert len(constraint.name) <= 63
         for index in table.indexes:
             if isinstance(index, Index):
                 assert len(index.name) <= 63
