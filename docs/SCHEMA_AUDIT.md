@@ -58,6 +58,17 @@ The four initial partial items were product/service slug database validation, `p
 | analytics_events | Order log and analytics | Done | Append-only event type, path and session hash fields with indexes. |
 | notification_outbox | Notifications | Done | Channel/status/attempt checks, at-most-one-owner check and due partial index. |
 
+## Final verification
+
+- Fresh SQLite `upgrade head`: succeeded.
+- SQLite `downgrade base`: succeeded.
+- SQLite `upgrade head` after downgrade: succeeded.
+- Design tables: exactly 40, excluding `alembic_version`, `legacy_products`, and the SQLite-only `order_ref_counter` support table.
+- SQLite support tables: 1 (`order_ref_counter`).
+- Constraint/index naming test: passed.
+- Full SQLite pytest suite: 28 passed, 0 failed.
+- Migration report `backend/migration_report_0007.txt`: not produced because no qualifying legacy bouquet includes were present in the migration fixture/run.
+
 ## Required rules verified
 
 - Slugs use lower-case regex/database triggers and reserve `images`.
