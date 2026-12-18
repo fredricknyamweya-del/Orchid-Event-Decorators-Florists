@@ -44,7 +44,7 @@ function Portfolio() {
       className="portfolio-section"
       id="portfolio"
     >
-      <div className="mx-auto max-w-[90rem] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+      <div className="mx-auto max-w-360 px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
         <div className="portfolio-heading">
           <div>
             <p className="eyebrow text-rose">Moments made memorable</p>

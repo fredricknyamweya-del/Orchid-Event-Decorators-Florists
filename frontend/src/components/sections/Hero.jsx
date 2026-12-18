@@ -20,7 +20,7 @@ export default function Hero() {
   return (
     <section
       id="home"
-      className="relative min-h-[560px] bg-[#2b181b] md:min-h-[620px]"
+      className="relative min-h-140 bg-[#2b181b] md:min-h-155"
     >
       <img
         src="/images/hero/hero-flowers.jpg"
@@ -31,9 +31,9 @@ export default function Hero() {
         fetchPriority="high"
         className="hero-background-image absolute inset-0 size-full object-cover object-[68%_center]"
       />
-      <div className="hero-overlay absolute inset-0 bg-gradient-to-r from-[#211114]/95 via-[#29171a]/68 to-[#211114]/5" />
-      <div className="relative z-10 mx-auto flex min-h-[560px] max-w-[1440px] items-center px-6 pt-24 md:min-h-[620px] md:px-10 lg:px-14">
-        <div className="hero-copy max-w-[700px] text-[#fff8ef]">
+      <div className="hero-overlay absolute inset-0 bg-linear-to-r from-[#211114]/95 via-[#29171a]/68 to-[#211114]/5" />
+      <div className="relative z-10 mx-auto flex min-h-140 max-w-360 items-center px-6 pt-24 md:min-h-155 md:px-10 lg:px-14">
+        <div className="hero-copy max-w-175 text-[#fff8ef]">
           <p className="hero-eyebrow eyebrow mb-6 text-[#dfc2b2]">
             Nairobi florals · Thoughtful celebrations
           </p>
