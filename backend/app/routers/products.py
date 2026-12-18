@@ -260,7 +260,7 @@ def sync_product_relations(db, record: Product, product: dict) -> None:
         mime = "image/jpeg" if extension == ".jpg" else "image/png" if extension == ".png" else "image/webp" if extension == ".webp" else "image/gif" if extension == ".gif" else "image/png"
         asset = MediaAsset(
             storage_provider="local", storage_key=image_url,
-            checksum_sha256=hashlib.sha256(data or b"placeholder").hexdigest(),
+            checksum_sha256=hashlib.sha256(data or image_url.encode("utf-8")).hexdigest(),
             mime_type=mime, size_bytes=len(data) or 1, width=width, height=height,
             alt_text=product["name"], origin="admin",
         )
