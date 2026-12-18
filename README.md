@@ -320,7 +320,22 @@ The `products` table is managed by Alembic and contains:
 | `created_at` | DateTime with timezone | UTC default |
 | `updated_at` | DateTime with timezone | UTC default, refreshed on SQLAlchemy update |
 
-SQLite is the default local database. PostgreSQL is configured with `DATABASE_URL`; see [docs/DATABASE.md](docs/DATABASE.md) for migration and dialect details.
+SQLite is the default local database. Set `DATABASE_URL=sqlite:///instance/orchid_dev.db` for development or `DATABASE_URL=postgresql+psycopg://...` for PostgreSQL 16+. Run migrations with `alembic upgrade head`; never use `create_all()`.
+
+Test PostgreSQL locally with `docker compose -f docker-compose.postgres.yml up -d`, then set `TEST_DATABASE_URL=postgresql+psycopg://orchid:orchid@localhost:5432/orchid` and run pytest. PostgreSQL roles are provided in `deploy/postgres/roles.sql`.
+
+| Difference | SQLite | PostgreSQL |
+| --- | --- | --- |
+| Primary identity | Integer variant for bigint | Bigint identity |
+| CITEXT | Custom case-insensitive text | PostgreSQL CITEXT extension |
+| JSON | JSON | JSONB |
+| Timestamps | Aware UTC type decorator | Native timestamptz |
+| Partial indexes | `sqlite_where` | `postgresql_where` |
+| Regex/slug checks | Triggers plus application validator | PostgreSQL regex checks/triggers |
+| Sequence | One-row counter in the same transaction | `order_ref_seq` |
+| Notification claim | Atomic UPDATE/RETURNING | `FOR UPDATE SKIP LOCKED` |
+| Database roles | Not applicable | Migrator, app, readonly roles |
+| Migrations | Alembic batch mode | Native ALTER TABLE |
 
 ## Useful Commands
 
