@@ -75,6 +75,65 @@ def test_health_and_unknown_route_error_shape(client):
     assert_error(client.get("/missing-route"), 404, "not_found")
 
 
+def test_seo_unknown_and_admin_routes(client):
+    unknown = client.get("/some-missing-page")
+    assert unknown.status_code == 404
+    assert unknown.mimetype == "text/html"
+    assert b"noindex,nofollow" in unknown.data
+
+    unknown_product = client.get("/flowers/does-not-exist")
+    assert unknown_product.status_code == 404
+    assert b"noindex,nofollow" in unknown_product.data
+
+    admin = client.get("/admin/products")
+    assert admin.status_code == 200
+    assert b"noindex,nofollow" in admin.data
+    assert admin.headers["X-Robots-Tag"] == "noindex,nofollow"
+
+
+def test_robots_and_sitemap(client, admin_headers):
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200
+    assert b"Disallow: /admin" in robots.data
+    assert b"Disallow: /api" in robots.data
+    assert b"Sitemap:" in robots.data
+
+    created = client.post(
+        "/api/products",
+        json=product(id="seo-rose", name="SEO Rose"),
+        headers=admin_headers,
+    )
+    assert created.status_code == 201
+
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.status_code == 200
+    assert sitemap.mimetype == "application/xml"
+    assert b"/flowers/seo-rose" in sitemap.data
+    assert b"/services/tents-and-decor" in sitemap.data
+    assert b"/admin" not in sitemap.data
+    assert b"/api" not in sitemap.data
+
+
+def test_product_seo_escapes_database_text(client, admin_headers):
+    created = client.post(
+        "/api/products",
+        json=product(
+            id="escaped-rose",
+            name='Rose <script>alert("x")</script>',
+            description='Soft blooms &amp; "gift" </script><b>day</b>',
+        ),
+        headers=admin_headers,
+    )
+    assert created.status_code == 201
+
+    response = client.get("/flowers/escaped-rose")
+    assert response.status_code == 200
+    assert b"&lt;script&gt;" in response.data
+    assert b'<script type="application/ld+json">' in response.data
+    assert b"</script><b>" not in response.data
+    assert b"<\/script><b>" not in response.data
+
+
 def test_gzip_is_negotiated_for_large_text_responses(client):
     body = "Orchid flowers for thoughtful celebrations. " * 20
     client.application.add_url_rule(

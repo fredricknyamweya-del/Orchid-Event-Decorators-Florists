@@ -1,10 +1,15 @@
 import gzip
 import hashlib
+import html
+import json
 import re
+from datetime import UTC, datetime
+from email.utils import format_datetime
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, abort, jsonify, make_response, request, send_from_directory
 from flask_cors import CORS
+from sqlalchemy import select
 from werkzeug.exceptions import HTTPException
 
 from app.core.config import (
@@ -13,6 +18,17 @@ from app.core.config import (
     validate_config,
 )
 from app.core.logging import configure_logging
+from app.core.constants import (
+    ADDRESS,
+    EMAIL,
+    PHONE,
+    SERVICES,
+    SITE_NAME,
+    SITE_URL,
+    warn_missing_production_site_url,
+)
+from app.core.database import SessionLocal
+from app.models.product import Product
 from app.routers.auth import auth_bp
 from app.routers.products import products_bp
 
@@ -35,6 +51,40 @@ COMPRESSIBLE_CONTENT_TYPES = (
     "image/svg+xml",
 )
 
+HOME_TITLE = f"Florist & Event Decor in Nairobi | {SITE_NAME}"
+HOME_DESCRIPTION = (
+    "Same-day flower delivery, bouquets, gift packages and event decor in "
+    "Nairobi. Weddings, birthdays, AGMs and more. Order on WhatsApp."
+)
+
+
+def escape_attribute(value) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def service_slug(title: str) -> str:
+    return re.sub(r"^-|-+$", "", re.sub(r"[^a-z0-9]+", "-", title.lower().replace("&", "and")))
+
+
+def absolute_url(path: str) -> str:
+    return f"{SITE_URL}{path if path.startswith('/') else '/' + path}"
+
+
+def json_ld_script(value: dict) -> str:
+    payload = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    payload = payload.replace("</", "<\\/")
+    return f'<script type="application/ld+json">{payload}</script>'
+
+
+def format_updated_at(value) -> str:
+    if value is None:
+        return datetime.now(UTC).strftime("%Y-%m-%d")
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC).strftime("%Y-%m-%d")
+    return str(value)[:10]
+
 
 def error_response(status: int, code: str, message: str, details=None):
     response = jsonify(
@@ -52,6 +102,7 @@ def error_response(status: int, code: str, message: str, details=None):
 def create_app() -> Flask:
     validate_config()
     configure_logging()
+    warn_missing_production_site_url()
 
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024 + 64 * 1024
@@ -66,7 +117,7 @@ def create_app() -> Flask:
 
     @app.after_request
     def add_response_headers(response):
-        if response.status_code >= 400 and not response.is_json:
+        if response.status_code >= 400 and not response.is_json and response.mimetype != "text/html":
             code, message = HTTP_ERROR_CODES.get(
                 response.status_code,
                 ("server_error", "The request could not be completed."),
@@ -156,13 +207,284 @@ def create_app() -> Flask:
         return {"status": "ok"}
 
     frontend_directory = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-    if (frontend_directory / "index.html").is_file():
+    spa_shell = frontend_directory / "index.html"
+    spa_head = ""
+    spa_tail = ""
+    shell_bytes = b""
 
-        @app.get("/")
+    if spa_shell.is_file():
+        shell_bytes = spa_shell.read_bytes()
+        shell_text = shell_bytes.decode("utf-8")
+        if "<!--SEO-->" in shell_text:
+            spa_head, spa_tail = shell_text.split("<!--SEO-->", 1)
+        elif "</head>" in shell_text:
+            spa_head, spa_tail = shell_text.split("</head>", 1)
+            spa_tail = "</head>" + spa_tail
+        else:
+            spa_head = shell_text
+            spa_tail = ""
+
+    def build_head_tags(
+        title: str,
+        description: str,
+        path: str,
+        image: str | None = None,
+        page_type: str = "website",
+        robots: str | None = None,
+        json_ld: dict | None = None,
+        image_width: int | None = None,
+        image_height: int | None = None,
+    ) -> str:
+        canonical = absolute_url(path)
+        og_image = absolute_url(image or "/og-default.jpg")
+        tags = [
+            f'<title>{escape_attribute(title)}</title>',
+            f'<meta name="description" content="{escape_attribute(description)}">',
+            f'<link rel="canonical" href="{escape_attribute(canonical)}">',
+        ]
+        if robots:
+            tags.append(f'<meta name="robots" content="{escape_attribute(robots)}">')
+        tags.extend([
+            f'<meta property="og:type" content="{escape_attribute(page_type)}">',
+            f'<meta property="og:title" content="{escape_attribute(title)}">',
+            f'<meta property="og:description" content="{escape_attribute(description)}">',
+            f'<meta property="og:url" content="{escape_attribute(canonical)}">',
+            f'<meta property="og:image" content="{escape_attribute(og_image)}">',
+            f'<meta property="og:site_name" content="{escape_attribute(SITE_NAME)}">',
+            '<meta property="og:locale" content="en_KE">',
+            '<meta name="twitter:card" content="summary_large_image">',
+            f'<meta name="twitter:title" content="{escape_attribute(title)}">',
+            f'<meta name="twitter:description" content="{escape_attribute(description)}">',
+            f'<meta name="twitter:image" content="{escape_attribute(og_image)}">',
+        ])
+        if image_width and image_height:
+            tags.extend([
+                f'<meta property="og:image:width" content="{image_width}">',
+                f'<meta property="og:image:height" content="{image_height}">',
+            ])
+        if json_ld:
+            tags.append(json_ld_script(json_ld))
+        return "\n".join(tags)
+
+    def render_spa(
+        title: str,
+        description: str,
+        path: str,
+        status: int = 200,
+        image: str | None = None,
+        page_type: str = "website",
+        robots: str | None = None,
+        json_ld: dict | None = None,
+        last_modified: datetime | None = None,
+        image_width: int | None = None,
+        image_height: int | None = None,
+    ):
+        if not spa_shell.is_file():
+            abort(404)
+
+        injected = build_head_tags(
+            title,
+            description,
+            path,
+            image,
+            page_type,
+            robots,
+            json_ld,
+            image_width,
+            image_height,
+        )
+        if "<!--SEO-->" in (shell_text := spa_shell.read_text(encoding="utf-8") if False else ""):
+            pass
+        whole_shell = spa_head + spa_tail
+        whole_shell = re.sub(r"<!--\s*SEO\s*-->", "", whole_shell, flags=re.I)
+        whole_shell = re.sub(r"<!--\s*\[EDIT:[^>]*-->", "", whole_shell, flags=re.I)
+        whole_shell = re.sub(r"<title>.*?</title>", "", whole_shell, flags=re.I | re.S)
+        whole_shell = re.sub(
+            r'<meta[^>]+(?:name="(?:description|robots|twitter:[^"]+)"|property="(?:og:[^"]+)")[^>]*>',
+            "",
+            whole_shell,
+            flags=re.I,
+        )
+        whole_shell = re.sub(r'<link[^>]+rel="canonical"[^>]*>', "", whole_shell, flags=re.I)
+        whole_shell = re.sub(
+            r'<script[^>]+type="application/ld\+json"[^>]*>.*?</script>',
+            "",
+            whole_shell,
+            flags=re.I | re.S,
+        )
+        if "</head>" in whole_shell:
+            body = whole_shell.replace("</head>", f"{injected}\n</head>", 1)
+        else:
+            body = whole_shell
+
+        response = make_response(body, status)
+        response.mimetype = "text/html"
+        digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+        response.set_etag(digest)
+        modified = last_modified or datetime.now(UTC)
+        if modified.tzinfo is None:
+            modified = modified.replace(tzinfo=UTC)
+        response.headers["Last-Modified"] = format_datetime(modified.astimezone(UTC), usegmt=True)
+        if robots:
+            response.headers["X-Robots-Tag"] = robots
+        return response.make_conditional(request)
+
+    if spa_shell.is_file():
+        @app.route("/robots.txt", methods=["GET", "HEAD"])
+        def robots_txt():
+            body = (
+                "User-agent: *\n"
+                "Disallow: /admin\n"
+                "Disallow: /api\n\n"
+                f"Sitemap: {SITE_URL}/sitemap.xml\n"
+            )
+            response = make_response(body)
+            response.mimetype = "text/plain"
+            return response
+
+        @app.route("/sitemap.xml", methods=["GET", "HEAD"])
+        def sitemap_xml():
+            static_date = datetime.now(UTC)
+            try:
+                static_date = datetime.fromtimestamp(spa_shell.stat().st_mtime, UTC)
+            except OSError:
+                pass
+
+            urls = [
+                (absolute_url("/"), static_date),
+            ]
+            for service in SERVICES:
+                urls.append((absolute_url(f"/services/{service_slug(service)}"), static_date))
+
+            with SessionLocal() as db:
+                products = db.scalars(select(Product).order_by(Product.created_at, Product.id)).all()
+                for product in products:
+                    urls.append((absolute_url(f"/flowers/{product.id}"), product.updated_at or static_date))
+
+            escape_xml = lambda value: html.escape(str(value), quote=True)
+            xml_lines = [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+            ]
+            for url, updated in urls:
+                xml_lines.extend([
+                    "  <url>",
+                    f"    <loc>{escape_xml(url)}</loc>",
+                    f"    <lastmod>{format_updated_at(updated)}</lastmod>",
+                    "  </url>",
+                ])
+            xml_lines.append("</urlset>")
+            response = make_response("\n".join(xml_lines) + "\n")
+            response.mimetype = "application/xml"
+            return response
+
+        @app.route("/", methods=["GET", "HEAD"])
         def frontend_index():
-            return send_from_directory(frontend_directory, "index.html")
+            return render_spa(
+                HOME_TITLE,
+                HOME_DESCRIPTION,
+                "/",
+                json_ld={
+                    "@context": "https://schema.org",
+                    "@type": "Florist",
+                    "name": SITE_NAME,
+                    "url": absolute_url("/"),
+                    "telephone": PHONE,
+                    "email": EMAIL,
+                    "address": {
+                        "@type": "PostalAddress",
+                        "streetAddress": ADDRESS,
+                        "addressLocality": "Nairobi",
+                        "addressCountry": "KE",
+                    },
+                },
+                image="/og-default.jpg",
+                image_width=1200,
+                image_height=630,
+            )
 
-        @app.get("/<path:path>")
+        @app.route("/flowers/<slug>", methods=["GET", "HEAD"])
+        def flower_detail(slug: str):
+            with SessionLocal() as db:
+                product = db.get(Product, slug)
+            if product is None:
+                return render_spa(
+                    f"Page not found | {SITE_NAME}",
+                    "This page could not be found.",
+                    f"/flowers/{slug}",
+                    status=404,
+                    robots="noindex,nofollow",
+                )
+
+            title_name = product.name
+            suffix = f" | Flowers in Nairobi | {SITE_NAME}"
+            title_name = title_name[: max(1, 60 - len(suffix))].rstrip()
+            title = f"{title_name}{suffix}"
+            description = product.description[:150]
+            if product.image.startswith("/uploads/"):
+                uploaded_image = upload_directory / product.image.removeprefix("/uploads/")
+                image = product.image if uploaded_image.is_file() else "/og-default.jpg"
+            elif product.image.startswith("/images/"):
+                image = product.image if (frontend_directory / product.image.lstrip("/")).is_file() else "/og-default.jpg"
+            else:
+                image = "/og-default.jpg"
+            canonical = f"/flowers/{product.id}"
+            page_url = absolute_url(canonical)
+            absolute_image = absolute_url(image)
+            json_ld = {
+                "@context": "https://schema.org",
+                "@type": "Product",
+                "name": product.name,
+                "description": product.description,
+                "image": absolute_image,
+                "sku": product.id,
+                "brand": {"@type": "Brand", "name": SITE_NAME},
+                "offers": {
+                    "@type": "Offer",
+                    "price": product.price,
+                    "priceCurrency": "KES",
+                    "availability": "https://schema.org/InStock",
+                    "url": page_url,
+                },
+            }
+            image_width = 1200 if image == "/og-default.jpg" else None
+            image_height = 630 if image == "/og-default.jpg" else None
+            return render_spa(
+                title,
+                description,
+                canonical,
+                image=image,
+                page_type="product",
+                json_ld=json_ld,
+                last_modified=product.updated_at,
+                image_width=image_width,
+                image_height=image_height,
+            )
+
+        @app.route("/services/<slug>", methods=["GET", "HEAD"])
+        def service_detail(slug: str):
+            service = next((item for item in SERVICES if service_slug(item) == slug), None)
+            if service is None:
+                return render_spa(
+                    f"Page not found | {SITE_NAME}",
+                    "This page could not be found.",
+                    f"/services/{slug}",
+                    status=404,
+                    robots="noindex,nofollow",
+                )
+
+            suffix = f" in Nairobi | {SITE_NAME}"
+            title_name = service[: max(1, 60 - len(suffix))].rstrip()
+            return render_spa(
+                f"{title_name}{suffix}",
+                HOME_DESCRIPTION,
+                f"/services/{slug}",
+                image="/og-default.jpg",
+                image_width=1200,
+                image_height=630,
+            )
+
+        @app.route("/<path:path>", methods=["GET", "HEAD"])
         def frontend_routes(path: str):
             route_path = path.strip("/")
             if any(
@@ -174,9 +496,22 @@ def create_app() -> Flask:
             candidate = frontend_directory / path
             if candidate.is_file():
                 return send_from_directory(frontend_directory, path)
+            if route_path == "assets" or route_path.startswith("assets/"):
+                abort(404)
             if route_path == "admin" or route_path.startswith("admin/"):
-                return send_from_directory(frontend_directory, "index.html")
-            abort(404)
+                return render_spa(
+                    f"{SITE_NAME} Admin",
+                    f"{SITE_NAME} administration",
+                    f"/{route_path}",
+                    robots="noindex,nofollow",
+                )
+            return render_spa(
+                f"Page not found | {SITE_NAME}",
+                "This page could not be found.",
+                f"/{route_path}",
+                status=404,
+                robots="noindex,nofollow",
+            )
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)
