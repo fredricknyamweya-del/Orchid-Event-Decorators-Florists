@@ -32,7 +32,7 @@ class Service(Base, TimestampMixin):
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
-    __table_args__ = (CheckConstraint("length(title) BETWEEN 2 AND 120", name="ck_services_title"), CheckConstraint("length(summary) BETWEEN 2 AND 300", name="ck_services_summary"), CheckConstraint("body IS NULL OR length(body) <= 5000", name="ck_services_body"), Index("uq_services_slug", "slug", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")), Index("ix_services_active_sort", "is_active", "sort_order", sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")))
+    __table_args__ = (CheckConstraint("length(slug) BETWEEN 2 AND 80", name="ck_services_slug_length"), CheckConstraint("slug <> 'images'", name="ck_services_slug_reserved"), CheckConstraint("length(title) BETWEEN 2 AND 120", name="ck_services_title"), CheckConstraint("length(summary) BETWEEN 2 AND 300", name="ck_services_summary"), CheckConstraint("body IS NULL OR length(body) <= 5000", name="ck_services_body"), Index("uq_services_slug", "slug", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")), Index("ix_services_active_sort", "is_active", "sort_order", sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")))
 
 
 class Client(Base, TimestampMixin):

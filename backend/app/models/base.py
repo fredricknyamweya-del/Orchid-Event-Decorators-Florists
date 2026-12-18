@@ -24,7 +24,7 @@ class CITEXT(TypeDecorator):
         if dialect.name == "postgresql":
             from sqlalchemy.dialects.postgresql import CITEXT as PG_CITEXT
             return dialect.type_descriptor(PG_CITEXT())
-        return dialect.type_descriptor(Text().with_variant(Text(), "sqlite"))
+        return dialect.type_descriptor(Text().with_variant(Text(collation="NOCASE"), "sqlite"))
 
 
 class AuditPayload(TypeDecorator):

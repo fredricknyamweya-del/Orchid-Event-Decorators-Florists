@@ -46,6 +46,7 @@ class Product(Base, TimestampMixin):
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     __table_args__ = (
+        CheckConstraint("length(slug) BETWEEN 2 AND 80", name="ck_products_slug_length"),
         CheckConstraint("slug <> 'images'", name="ck_products_slug_reserved"),
         CheckConstraint("kind IN ('bouquet','package')", name="ck_products_kind"),
         CheckConstraint("length(name) BETWEEN 2 AND 120", name="ck_products_name"),
