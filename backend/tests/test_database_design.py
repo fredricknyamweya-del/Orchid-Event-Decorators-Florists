@@ -55,14 +55,22 @@ def test_published_at_is_set_when_published():
 
 def test_constraint_and_index_names_are_valid():
     from sqlalchemy import CheckConstraint, Index
+    names = set()
     for table in Base.metadata.tables.values():
         for constraint in table.constraints:
             if isinstance(constraint, CheckConstraint):
                 assert len(constraint.name) <= 63
                 assert not constraint.name.startswith(f"ck_{table.name}_ck_")
+                assert constraint.name not in names
+                names.add(constraint.name)
+            if constraint.name:
+                assert len(constraint.name) <= 63
         for index in table.indexes:
             if isinstance(index, Index):
                 assert len(index.name) <= 63
+                assert not index.name.startswith(f"ix_{table.name}_ix_")
+                assert index.name not in names
+                names.add(index.name)
 
 
 def test_primary_key_update_is_forbidden():
