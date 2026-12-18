@@ -396,6 +396,7 @@ def delete_product(product_id: str):
         if not record:
             return jsonify(detail="Product not found."), 404
         previous_image = main_image(db, record)
+        db.execute(ProductImage.__table__.delete().where(ProductImage.product_id == record.id))
         record.deleted_at = datetime.now(UTC)
         db.commit()
         remove_unreferenced_upload(db, previous_image)
