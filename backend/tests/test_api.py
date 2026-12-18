@@ -366,7 +366,7 @@ def test_product_trims_strings_and_accepts_boundary_values(client, admin_headers
     assert response.get_json() == {
         "id": "product-boundary",
         "name": "Boundary product",
-        "category": "bouquet",
+        "category": "package",
         "price": 10_000_000,
         "image": "/uploads/item.png",
         "description": "Valid description",

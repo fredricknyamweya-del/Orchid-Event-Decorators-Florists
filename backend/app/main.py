@@ -101,7 +101,10 @@ def error_response(status: int, code: str, message: str, details=None):
 
 
 def create_app() -> Flask:
-    validate_config()
+    maintenance_commands = {"purge", "anonymise", "orphan-files"}
+    is_maintenance_command = bool(maintenance_commands.intersection(set(sys.argv)))
+    if not is_maintenance_command:
+        validate_config()
     configure_logging()
     warn_missing_production_site_url()
 

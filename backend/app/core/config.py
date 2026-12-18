@@ -59,6 +59,9 @@ def validate_config() -> None:
     empty_settings = [name for name, value in required_settings.items() if not value.strip()]
     if empty_settings:
         names = ", ".join(empty_settings)
-        raise RuntimeError(f"Missing required environment variable(s): {names}.")
+        raise RuntimeError(
+            f"Missing required environment variable(s): {names}. "
+            "Copy .env.example to .env and fill the values."
+        )
     if len(SECRET_KEY) < 32:
         raise RuntimeError("SECRET_KEY must be at least 32 characters long.")

@@ -8,10 +8,12 @@ from app.core.database import SessionLocal
 from app.models.identity import Admin
 from app.models.business import BusinessProfile, OpeningHour, DeliveryArea
 from app.models.catalogue import Product
+from sqlalchemy.exc import OperationalError
 
 
 def seed():
-    with SessionLocal() as db:
+    try:
+        with SessionLocal() as db:
         owner_email = os.getenv("ADMIN_EMAIL")
         owner_hash = os.getenv("ADMIN_PASSWORD_HASH")
         if owner_email and owner_hash:
@@ -44,6 +46,11 @@ def seed():
             if db.query(Product).filter(Product.slug == slug).first() is None:
                 db.add(Product(slug=slug, kind=kind, name=name, description=f"Beautiful {name.lower()} for your occasion.", base_price_kes=price, status="published", is_sold_out=False, is_featured=False, sort_order=0))
         db.commit()
+    except OperationalError as error:
+        if "no such table" in str(error).lower() or "undefinedtable" in str(error).lower():
+            print("Database is not migrated. Run: alembic upgrade head")
+            raise SystemExit(0)
+        raise
 
 
 if __name__ == "__main__":
