@@ -20,7 +20,7 @@ os.environ.update(
 		b"Stage7-Test-Password!",
 		bcrypt.gensalt(rounds=4),
 	).decode("utf-8"),
-	DATABASE_URL=f"sqlite:///{TEST_DATA_DIR / 'tests.db'}",
+	DATABASE_URL="sqlite+pysqlite:///:memory:",
 	FRONTEND_ORIGIN="http://localhost:5173",
 	UPLOAD_DIR=str(TEST_DATA_DIR / "uploads"),
 )

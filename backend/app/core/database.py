@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from sqlalchemy import MetaData, create_engine, event
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.core.config import DATABASE_URL
@@ -23,7 +24,10 @@ if DATABASE_URL.startswith("sqlite"):
     if DATABASE_URL.startswith("sqlite:///instance/"):
         Path("instance").mkdir(parents=True, exist_ok=True)
     connect_args = {"check_same_thread": False}
-    engine = create_engine(DATABASE_URL, connect_args=connect_args)
+    if DATABASE_URL.endswith(":memory:"):
+        engine = create_engine(DATABASE_URL, connect_args=connect_args, poolclass=StaticPool)
+    else:
+        engine = create_engine(DATABASE_URL, connect_args=connect_args)
 
     @event.listens_for(engine, "connect")
     def configure_sqlite(dbapi_connection, _record):
