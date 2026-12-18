@@ -94,7 +94,7 @@ class ProductImage(Base):
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     __table_args__ = (
         CheckConstraint("sort_order >= 0", name="sort"),
-        UniqueConstraint("product_id", "sort_order", name="product_images_order", deferrable=True, initially="deferred"),
+        UniqueConstraint("product_id", "sort_order", name="product_images_order"),
     )
 
 

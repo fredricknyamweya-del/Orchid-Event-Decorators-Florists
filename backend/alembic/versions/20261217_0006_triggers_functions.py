@@ -21,6 +21,7 @@ def upgrade() -> None:
     if dialect == "postgresql":
         op.execute("CREATE EXTENSION IF NOT EXISTS citext")
         op.execute("CREATE SEQUENCE IF NOT EXISTS order_ref_seq")
+        op.execute("ALTER TABLE product_images ADD CONSTRAINT uq_product_images_order UNIQUE (product_id, sort_order) DEFERRABLE INITIALLY DEFERRED")
         op.execute("""
         CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
         BEGIN NEW.updated_at = now(); RETURN NEW; END;
@@ -96,6 +97,7 @@ def downgrade() -> None:
     bind = op.get_bind()
     dialect = bind.dialect.name
     if dialect == "postgresql":
+        op.execute("ALTER TABLE product_images DROP CONSTRAINT IF EXISTS uq_product_images_order")
         for table in UPDATED_TABLES:
             op.execute(f"DROP TRIGGER IF EXISTS tr_{table}_updated_at ON {table}")
             op.execute(f"DROP TRIGGER IF EXISTS tr_{table}_forbid_id ON {table}")
