@@ -24,8 +24,8 @@ if DATABASE_URL.startswith("sqlite"):
     if DATABASE_URL.startswith("sqlite:///instance/"):
         Path("instance").mkdir(parents=True, exist_ok=True)
     connect_args = {"check_same_thread": False}
-    if DATABASE_URL.endswith(":memory:"):
-        engine = create_engine(DATABASE_URL, connect_args=connect_args, poolclass=StaticPool)
+    if ":memory:" in DATABASE_URL or "mode=memory" in DATABASE_URL:
+        engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False, "uri": True}, poolclass=StaticPool)
     else:
         engine = create_engine(DATABASE_URL, connect_args=connect_args)
 

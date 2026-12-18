@@ -20,7 +20,7 @@ os.environ.update(
 		b"Stage7-Test-Password!",
 		bcrypt.gensalt(rounds=4),
 	).decode("utf-8"),
-	DATABASE_URL="sqlite+pysqlite:///:memory:",
+	DATABASE_URL="sqlite+pysqlite:///file:orchid_test?mode=memory&cache=shared&uri=true",
 	FRONTEND_ORIGIN="http://localhost:5173",
 	UPLOAD_DIR=str(TEST_DATA_DIR / "uploads"),
 )
