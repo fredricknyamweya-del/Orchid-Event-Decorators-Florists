@@ -123,9 +123,16 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Generate a password hash securely with `python scripts/hash_password.py`, then
-set `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, and a random `SECRET_KEY` of at least
-32 characters in `backend/.env`. The API does not create tables at startup.
+Copy the root `.env.example` to `.env`. Generate `SECRET_KEY` with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Generate a bcrypt password hash with `python scripts/hash_password.py`, then set
+`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SECRET_KEY`, and `DATABASE_URL` in `.env`.
+The maintenance commands `purge`, `anonymise`, and `orphan-files` require only a
+migrated database and `DATABASE_URL`; web startup still validates all web secrets. The API does not create tables at startup.
 Apply the Alembic migration, seed missing fallback products, then start the API:
 
 ```bash
