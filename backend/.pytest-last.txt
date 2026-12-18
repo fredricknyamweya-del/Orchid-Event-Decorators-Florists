@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 194, in _run_module_as_main
+  File "<frozen runpy>", line 151, in _get_module_details
+  File "<frozen runpy>", line 114, in _get_module_details
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/pytest/__init__.py", line 9, in <module>
+    from _pytest.assertion import register_assert_rewrite
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/_pytest/assertion/__init__.py", line 12, in <module>
+    from _pytest.assertion import rewrite
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/_pytest/assertion/rewrite.py", line 44, in <module>
+    from _pytest.assertion import util
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/_pytest/assertion/util.py", line 24, in <module>
+    from _pytest.config import Config
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/_pytest/config/__init__.py", line 48, in <module>
+    from .compat import PathAwareHookProxy
+  File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 755, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 851, in get_code
+  File "<frozen importlib._bootstrap_external>", line 951, in get_data
+KeyboardInterrupt
