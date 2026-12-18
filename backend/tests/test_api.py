@@ -1,5 +1,6 @@
 import gzip
 import struct
+import xml.etree.ElementTree as ET
 import zlib
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -108,6 +109,8 @@ def test_robots_and_sitemap(client, admin_headers):
     sitemap = client.get("/sitemap.xml")
     assert sitemap.status_code == 200
     assert sitemap.mimetype == "application/xml"
+    root = ET.fromstring(sitemap.data)
+    assert root.tag == "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset"
     assert b"/flowers/seo-rose" in sitemap.data
     assert b"/services/tents-and-decor" in sitemap.data
     assert b"/admin" not in sitemap.data
@@ -130,8 +133,20 @@ def test_product_seo_escapes_database_text(client, admin_headers):
     assert response.status_code == 200
     assert b"&lt;script&gt;" in response.data
     assert b'<script type="application/ld+json">' in response.data
+    assert b'<script>alert("x")</script>' not in response.data
     assert b"</script><b>" not in response.data
     assert b"<\/script><b>" not in response.data
+
+
+def test_seo_canonical_and_head_support(client):
+    response = client.get("/flowers/unknown-rose")
+    assert response.status_code == 404
+    assert b'http://localhost:5173/flowers/unknown-rose' in response.data
+
+    head = client.head("/")
+    assert head.status_code == 200
+    assert head.data == b""
+    assert b"text/html" not in head.headers["Content-Type"] or head.headers["Content-Type"].startswith("text/html")
 
 
 def test_gzip_is_negotiated_for_large_text_responses(client):
