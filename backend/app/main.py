@@ -3,7 +3,7 @@ import hashlib
 import html
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from pathlib import Path
 
@@ -28,7 +28,8 @@ from app.core.constants import (
     warn_missing_production_site_url,
 )
 from app.core.database import SessionLocal
-from app.models.product import Product
+from app.models.catalogue import Product, PackageItem, ProductImage
+from app.models.media import MediaAsset
 from app.routers.auth import auth_bp
 from app.routers.products import products_bp
 
@@ -106,6 +107,49 @@ def create_app() -> Flask:
 
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024 + 64 * 1024
+
+    @app.cli.command("purge")
+    def purge():
+        from sqlalchemy import delete
+        from app.models.identity import RevokedToken, LoginAttempt, AuditLog
+        from app.models.orders import AnalyticsEvent
+        from app.models.notifications import NotificationOutbox
+        now = datetime.now(UTC)
+        with SessionLocal() as db:
+            db.execute(delete(RevokedToken).where(RevokedToken.expires_at < now))
+            db.execute(delete(LoginAttempt).where(LoginAttempt.created_at < now - timedelta(days=30)))
+            db.execute(delete(NotificationOutbox).where(NotificationOutbox.status == "sent", NotificationOutbox.sent_at.is_not(None), NotificationOutbox.sent_at < now - timedelta(days=30)))
+            db.execute(delete(AnalyticsEvent).where(AnalyticsEvent.created_at < now - timedelta(days=395)))
+            db.execute(delete(AuditLog).where(AuditLog.created_at < now - timedelta(days=730)))
+            db.commit()
+        print("Retention purge complete")
+
+    @app.cli.command("anonymise")
+    def anonymise():
+        from sqlalchemy import update
+        from app.models.customers import Customer, Inquiry
+        now = datetime.now(UTC)
+        with SessionLocal() as db:
+            db.execute(update(Inquiry).where(Inquiry.status == "closed", Inquiry.closed_at.is_not(None), Inquiry.closed_at < now - timedelta(days=730)).values(venue=None, preferences=None, details="Anonymised"))
+            db.execute(update(Customer).where(Customer.anonymized_at.is_(None)).values(full_name="Deleted customer", phone=None, email=None, anonymized_at=now))
+            db.commit()
+        print("Anonymisation complete")
+
+    @app.cli.command("orphan-files")
+    def orphan_files():
+        from sqlalchemy import select
+        from app.models.media import MediaAsset
+        with SessionLocal() as db:
+            assets = db.scalars(select(MediaAsset).where(MediaAsset.deleted_at.is_not(None))).all()
+            removed = 0
+            for asset in assets:
+                if asset.storage_provider == "local":
+                    path = Path(UPLOAD_DIR).resolve() / asset.storage_key.removeprefix("/uploads/")
+                    if path.is_file():
+                        path.unlink(missing_ok=True)
+                        removed += 1
+            db.commit()
+        print(f"Removed {removed} orphan files")
 
     CORS(
         app,
@@ -192,7 +236,7 @@ def create_app() -> Flask:
 
     @app.errorhandler(Exception)
     def handle_unexpected_error(error: Exception):
-        app.logger.error("Unhandled server error (%s)", type(error).__name__)
+        app.logger.exception("Unhandled server error")
         return error_response(500, "server_error", "An unexpected server error occurred.")
 
     upload_directory = Path(UPLOAD_DIR)
@@ -357,9 +401,9 @@ def create_app() -> Flask:
                 urls.append((absolute_url(f"/services/{service_slug(service)}"), static_date))
 
             with SessionLocal() as db:
-                products = db.scalars(select(Product).order_by(Product.created_at, Product.id)).all()
+                products = db.scalars(select(Product).where(Product.deleted_at.is_(None), Product.status == "published").order_by(Product.created_at, Product.id)).all()
                 for product in products:
-                    urls.append((absolute_url(f"/flowers/{product.id}"), product.updated_at or static_date))
+                    urls.append((absolute_url(f"/flowers/{product.slug}"), product.updated_at or static_date))
 
             escape_xml = lambda value: html.escape(str(value), quote=True)
             xml_lines = [
@@ -406,7 +450,7 @@ def create_app() -> Flask:
         @app.route("/flowers/<slug>", methods=["GET", "HEAD"])
         def flower_detail(slug: str):
             with SessionLocal() as db:
-                product = db.get(Product, slug)
+                product = db.scalar(select(Product).where(Product.slug == slug, Product.deleted_at.is_(None), Product.status == "published"))
             if product is None:
                 return render_spa(
                     f"Page not found | {SITE_NAME}",
@@ -421,14 +465,21 @@ def create_app() -> Flask:
             title_name = title_name[: max(1, 60 - len(suffix))].rstrip()
             title = f"{title_name}{suffix}"
             description = product.description[:150]
-            if product.image.startswith("/uploads/"):
-                uploaded_image = upload_directory / product.image.removeprefix("/uploads/")
-                image = product.image if uploaded_image.is_file() else "/og-default.jpg"
-            elif product.image.startswith("/images/"):
-                image = product.image if (frontend_directory / product.image.lstrip("/")).is_file() else "/og-default.jpg"
+            main_image_url = db.scalar(
+                select(MediaAsset.storage_key)
+                .join(ProductImage, ProductImage.media_asset_id == MediaAsset.id)
+                .where(ProductImage.product_id == product.id)
+                .order_by(ProductImage.sort_order)
+                .limit(1)
+            ) or ""
+            if main_image_url.startswith("/uploads/"):
+                uploaded_image = upload_directory / main_image_url.removeprefix("/uploads/")
+                image = main_image_url if uploaded_image.is_file() else "/og-default.jpg"
+            elif main_image_url.startswith("/images/"):
+                image = main_image_url if (frontend_directory / main_image_url.lstrip("/")).is_file() else "/og-default.jpg"
             else:
                 image = "/og-default.jpg"
-            canonical = f"/flowers/{product.id}"
+            canonical = f"/flowers/{product.slug}"
             page_url = absolute_url(canonical)
             absolute_image = absolute_url(image)
             json_ld = {
@@ -437,11 +488,11 @@ def create_app() -> Flask:
                 "name": product.name,
                 "description": product.description,
                 "image": absolute_image,
-                "sku": product.id,
+                "sku": product.slug,
                 "brand": {"@type": "Brand", "name": SITE_NAME},
                 "offers": {
                     "@type": "Offer",
-                    "price": product.price,
+                    "price": product.base_price_kes,
                     "priceCurrency": "KES",
                     "availability": "https://schema.org/InStock",
                     "url": page_url,

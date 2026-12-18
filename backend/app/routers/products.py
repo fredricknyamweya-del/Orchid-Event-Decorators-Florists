@@ -1,5 +1,8 @@
+import hashlib
 import re
+import struct
 import zlib
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,7 +13,8 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import UPLOAD_DIR
 from app.core.database import SessionLocal
 from app.core.security import require_admin
-from app.models.product import Product
+from app.models.catalogue import Product, PackageItem, ProductImage
+from app.models.media import MediaAsset
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -26,15 +30,37 @@ PRODUCT_FIELDS = {
 }
 
 
-def product_dict(record: Product) -> dict:
+def main_image(db, record: Product) -> str:
+    row = db.execute(
+        select(MediaAsset.storage_key)
+        .join(ProductImage, ProductImage.media_asset_id == MediaAsset.id)
+        .where(ProductImage.product_id == record.id)
+        .order_by(ProductImage.sort_order)
+        .limit(1)
+    ).scalar_one_or_none()
+    return row or ""
+
+
+def package_names(db, record: Product) -> list[str] | None:
+    if record.kind != "package":
+        return None
+    names = db.scalars(
+        select(PackageItem.item_name)
+        .where(PackageItem.product_id == record.id)
+        .order_by(PackageItem.sort_order)
+    ).all()
+    return list(names)
+
+
+def product_dict(db, record: Product) -> dict:
     return {
-        "id": record.id,
+        "id": record.slug,
         "name": record.name,
-        "category": record.category,
-        "price": record.price,
-        "image": record.image,
+        "category": record.kind,
+        "price": record.base_price_kes,
+        "image": main_image(db, record),
         "description": record.description,
-        "includes": record.includes,
+        "includes": package_names(db, record),
     }
 
 
@@ -192,6 +218,57 @@ def detect_image_extension(contents: bytes) -> str | None:
     return None
 
 
+def image_dimensions(contents: bytes, extension: str) -> tuple[int, int]:
+    if extension == ".png" and len(contents) >= 24:
+        return struct.unpack(">II", contents[16:24])
+    if extension == ".gif" and len(contents) >= 10:
+        return int.from_bytes(contents[6:8], "little"), int.from_bytes(contents[8:10], "little")
+    if extension == ".jpg":
+        offset = 2
+        while offset + 9 < len(contents):
+            if contents[offset] != 0xff:
+                offset += 1
+                continue
+            marker = contents[offset + 1]
+            length = int.from_bytes(contents[offset + 2:offset + 4], "big")
+            if marker in (0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf):
+                height = int.from_bytes(contents[offset + 5:offset + 7], "big")
+                width = int.from_bytes(contents[offset + 7:offset + 9], "big")
+                return width, height
+            offset += 2 + length
+    if extension == ".webp" and len(contents) >= 30:
+        return int.from_bytes(contents[26:28], "little") & 0x3FFF, int.from_bytes(contents[28:30], "little") & 0x3FFF
+    return 1, 1
+
+
+def sync_product_relations(db, record: Product, product: dict) -> None:
+    db.execute(ProductImage.__table__.delete().where(ProductImage.product_id == record.id))
+    db.execute(PackageItem.__table__.delete().where(PackageItem.product_id == record.id))
+
+    if product["kind"] if "kind" in product else product["category"] == "package":
+        names = product["includes"] or []
+        for sort_order, item_name in enumerate(names[:12]):
+            db.add(PackageItem(product_id=record.id, item_name=item_name, quantity=1, sort_order=sort_order))
+
+    image_url = product["image"]
+    asset = db.scalar(select(MediaAsset).where(MediaAsset.storage_key == image_url))
+    if asset is None:
+        candidate = Path(UPLOAD_DIR).resolve() / image_url.removeprefix("/uploads/")
+        data = candidate.read_bytes() if candidate.is_file() else b""
+        extension = detect_image_extension(data) if data else None
+        width, height = image_dimensions(data, extension) if extension else (1, 1)
+        mime = "image/jpeg" if extension == ".jpg" else "image/png" if extension == ".png" else "image/webp" if extension == ".webp" else "image/gif" if extension == ".gif" else "image/png"
+        asset = MediaAsset(
+            storage_provider="local", storage_key=image_url,
+            checksum_sha256=hashlib.sha256(data or b"placeholder").hexdigest(),
+            mime_type=mime, size_bytes=len(data) or 1, width=width, height=height,
+            alt_text=product["name"], origin="admin",
+        )
+        db.add(asset)
+        db.flush()
+    db.add(ProductImage(product_id=record.id, media_asset_id=asset.id, sort_order=0))
+
+
 def remove_unreferenced_upload(db, image_url: str, excluded_product_id: str | None = None):
     prefix = "/uploads/"
     if not image_url.startswith(prefix):
@@ -206,9 +283,13 @@ def remove_unreferenced_upload(db, image_url: str, excluded_product_id: str | No
     if not candidate.is_file():
         return
 
-    query = select(Product.id).where(Product.image == image_url)
+    query = (
+        select(ProductImage.product_id)
+        .join(MediaAsset, MediaAsset.id == ProductImage.media_asset_id)
+        .where(MediaAsset.storage_key == image_url)
+    )
     if excluded_product_id is not None:
-        query = query.where(Product.id != excluded_product_id)
+        query = query.where(ProductImage.product_id != excluded_product_id)
     if db.scalar(query.limit(1)) is None:
         candidate.unlink(missing_ok=True)
 
@@ -216,8 +297,12 @@ def remove_unreferenced_upload(db, image_url: str, excluded_product_id: str | No
 @products_bp.get("")
 def list_products():
     with SessionLocal() as db:
-        records = db.scalars(select(Product).order_by(Product.created_at, Product.id)).all()
-        return jsonify([product_dict(record) for record in records])
+        records = db.scalars(
+            select(Product)
+            .where(Product.deleted_at.is_(None), Product.status == "published")
+            .order_by(Product.created_at, Product.id)
+        ).all()
+        return jsonify([product_dict(db, record) for record in records])
 
 
 @products_bp.post("/images")
@@ -251,21 +336,25 @@ def create_product():
         return product_validation_error(errors)
 
     with SessionLocal() as db:
-        if db.get(Product, product["id"]):
+        if db.scalar(select(Product.id).where(Product.slug == product["id"])):
             return jsonify(detail="A product with this ID already exists."), 409
-        record = Product(**product)
+        record = Product(
+            slug=product["id"], kind=product["category"], name=product["name"],
+            description=product["description"], base_price_kes=product["price"],
+            status="published", published_at=datetime.now(UTC),
+        )
         db.add(record)
+        db.flush()
+        sync_product_relations(db, record, product)
         try:
             db.commit()
         except IntegrityError:
             db.rollback()
             return jsonify(detail="A product with this ID already exists."), 409
         db.refresh(record)
-        response = jsonify(product_dict(record))
+        response = jsonify(product_dict(db, record))
         response.status_code = 201
-        response.headers["Location"] = url_for(
-            "products.update_product", product_id=record.id
-        )
+        response.headers["Location"] = url_for("products.update_product", product_id=record.slug)
         return response
 
 
@@ -273,7 +362,7 @@ def create_product():
 @require_admin
 def update_product(product_id: str):
     with SessionLocal() as db:
-        record = db.get(Product, product_id)
+        record = db.scalar(select(Product).where(Product.slug == product_id, Product.deleted_at.is_(None)))
         if not record:
             return jsonify(detail="Product not found."), 404
 
@@ -285,25 +374,29 @@ def update_product(product_id: str):
                 [{"field": "id", "message": "Product ID cannot be changed."}]
             )
 
-        previous_image = record.image
-        for key, value in product.items():
-            setattr(record, key, value)
+        previous_image = main_image(db, record)
+        record.kind = product["category"]
+        record.name = product["name"]
+        record.description = product["description"]
+        record.base_price_kes = product["price"]
+        sync_product_relations(db, record, product)
         db.commit()
         db.refresh(record)
-        if previous_image != record.image:
+        current_image = main_image(db, record)
+        if previous_image != current_image:
             remove_unreferenced_upload(db, previous_image, excluded_product_id=record.id)
-        return jsonify(product_dict(record))
+        return jsonify(product_dict(db, record))
 
 
 @products_bp.delete("/<product_id>")
 @require_admin
 def delete_product(product_id: str):
     with SessionLocal() as db:
-        record = db.get(Product, product_id)
+        record = db.scalar(select(Product).where(Product.slug == product_id, Product.deleted_at.is_(None)))
         if not record:
             return jsonify(detail="Product not found."), 404
-        previous_image = record.image
-        db.delete(record)
+        previous_image = main_image(db, record)
+        record.deleted_at = datetime.now(UTC)
         db.commit()
         remove_unreferenced_upload(db, previous_image)
         return "", 204

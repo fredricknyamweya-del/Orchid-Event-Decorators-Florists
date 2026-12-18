@@ -1,10 +1,10 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, SmallInteger, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.models.base import TimestampMixin, UTCDateTime, big_int
+from app.models.base import CITEXT, TimestampMixin, UTCDateTime, big_int
 
 
 class Occasion(Base, TimestampMixin):
@@ -16,18 +16,18 @@ class Occasion(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     __table_args__ = (
         UniqueConstraint("slug", name="uq_occasions_slug"),
-        CheckConstraint("slug GLOB '[a-z0-9]*'", name="ck_occasions_slug_sqlite_placeholder"),
-        CheckConstraint("char_length(name) BETWEEN 2 AND 60", name="ck_occasions_name"),
+        CheckConstraint("length(slug) BETWEEN 2 AND 80", name="ck_occasions_slug_length"),
+        CheckConstraint("length(name) BETWEEN 2 AND 60", name="ck_occasions_name"),
     )
 
 
 class Flower(Base, TimestampMixin):
     __tablename__ = "flowers"
     id: Mapped[int] = mapped_column(big_int, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str] = mapped_column(CITEXT(), nullable=False)
     __table_args__ = (
         UniqueConstraint("name", name="uq_flowers_name"),
-        CheckConstraint("char_length(name) BETWEEN 2 AND 60", name="ck_flowers_name"),
+        CheckConstraint("length(name) BETWEEN 2 AND 60", name="ck_flowers_name"),
     )
 
 
@@ -48,14 +48,14 @@ class Product(Base, TimestampMixin):
     __table_args__ = (
         CheckConstraint("slug <> 'images'", name="ck_products_slug_reserved"),
         CheckConstraint("kind IN ('bouquet','package')", name="ck_products_kind"),
-        CheckConstraint("char_length(name) BETWEEN 2 AND 120", name="ck_products_name"),
-        CheckConstraint("char_length(description) BETWEEN 2 AND 2000", name="ck_products_description"),
+        CheckConstraint("length(name) BETWEEN 2 AND 120", name="ck_products_name"),
+        CheckConstraint("length(description) BETWEEN 2 AND 2000", name="ck_products_description"),
         CheckConstraint("base_price_kes BETWEEN 0 AND 10000000", name="ck_products_price"),
         CheckConstraint("status IN ('draft','published','archived')", name="ck_products_status"),
         CheckConstraint("status <> 'published' OR published_at IS NOT NULL", name="ck_products_published"),
-        Index("uq_products_slug", "slug", unique=True, sqlite_where="deleted_at IS NULL", postgresql_where="deleted_at IS NULL"),
-        Index("ix_products_public", "status", "kind", "sort_order", "id", sqlite_where="deleted_at IS NULL", postgresql_where="deleted_at IS NULL"),
-        Index("ix_products_featured", "id", sqlite_where="is_featured", postgresql_where="is_featured"),
+        Index("uq_products_slug", "slug", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),
+        Index("ix_products_public", "status", "kind", "sort_order", "id", sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),
+        Index("ix_products_featured", "id", sqlite_where=text("is_featured"), postgresql_where=text("is_featured")),
     )
 
 
@@ -69,10 +69,10 @@ class ProductVariant(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     __table_args__ = (
-        CheckConstraint("char_length(label) BETWEEN 1 AND 40", name="ck_product_variants_label"),
+        CheckConstraint("length(label) BETWEEN 1 AND 40", name="ck_product_variants_label"),
         CheckConstraint("price_kes BETWEEN 0 AND 10000000", name="ck_product_variants_price"),
-        Index("uq_product_variants_label", "product_id", "label", unique=True, sqlite_where="deleted_at IS NULL", postgresql_where="deleted_at IS NULL"),
-        Index("uq_product_variants_default", "product_id", unique=True, sqlite_where="is_default AND deleted_at IS NULL", postgresql_where="is_default AND deleted_at IS NULL"),
+        Index("uq_product_variants_label", "product_id", "label", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),
+        Index("uq_product_variants_default", "product_id", unique=True, sqlite_where=text("is_default AND deleted_at IS NULL"), postgresql_where=text("is_default AND deleted_at IS NULL")),
     )
 
 
@@ -110,7 +110,7 @@ class PackageItem(Base, TimestampMixin):
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     __table_args__ = (
-        CheckConstraint("char_length(item_name) BETWEEN 1 AND 120", name="ck_package_items_name"),
+        CheckConstraint("length(item_name) BETWEEN 1 AND 120", name="ck_package_items_name"),
         CheckConstraint("quantity >= 1", name="ck_package_items_quantity"),
         Index("ix_package_items_product_sort", "product_id", "sort_order"),
     )
@@ -124,5 +124,5 @@ class ProductPriceHistory(Base):
     old_price_kes: Mapped[int | None] = mapped_column(Integer, nullable=True)
     new_price_kes: Mapped[int] = mapped_column(Integer, nullable=False)
     changed_by_admin_id: Mapped[int | None] = mapped_column(big_int, ForeignKey("admins.id", ondelete="SET NULL", onupdate="NO ACTION"), nullable=True, index=True)
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, server_default="now()")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, server_default=func.now())
     __table_args__ = (CheckConstraint("new_price_kes >= 0", name="ck_product_price_history_new"), Index("ix_product_price_history_product_created", "product_id", "created_at"))

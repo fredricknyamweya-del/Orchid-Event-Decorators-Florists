@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -27,10 +27,10 @@ class MediaAsset(Base, TimestampMixin):
         CheckConstraint("size_bytes BETWEEN 1 AND 5242880", name="ck_media_assets_size"),
         CheckConstraint("width > 0", name="ck_media_assets_width"),
         CheckConstraint("height > 0", name="ck_media_assets_height"),
-        CheckConstraint("alt_text IS NULL OR char_length(alt_text) <= 200", name="ck_media_assets_alt"),
+        CheckConstraint("alt_text IS NULL OR length(alt_text) <= 200", name="ck_media_assets_alt"),
         CheckConstraint("origin IN ('admin','customer')", name="ck_media_assets_origin"),
-        Index("uq_media_assets_storage", "storage_provider", "storage_key", unique=True, sqlite_where="deleted_at IS NULL", postgresql_where="deleted_at IS NULL"),
-        Index("uq_media_assets_checksum", "checksum_sha256", unique=True, sqlite_where="deleted_at IS NULL AND origin = 'admin'", postgresql_where="deleted_at IS NULL AND origin = 'admin'"),
+        Index("uq_media_assets_storage", "storage_provider", "storage_key", unique=True, sqlite_where=text("deleted_at IS NULL"), postgresql_where=text("deleted_at IS NULL")),
+        Index("uq_media_assets_checksum", "checksum_sha256", unique=True, sqlite_where=text("deleted_at IS NULL AND origin = 'admin'"), postgresql_where=text("deleted_at IS NULL AND origin = 'admin'")),
         Index("ix_media_assets_origin_created", "origin", "created_at"),
     )
 

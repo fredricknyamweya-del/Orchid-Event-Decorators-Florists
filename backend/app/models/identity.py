@@ -18,7 +18,7 @@ class Admin(Base, TimestampMixin):
     last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     __table_args__ = (
         UniqueConstraint("email", name="uq_admins_email"),
-        CheckConstraint("char_length(full_name) BETWEEN 2 AND 100", name="ck_admins_full_name"),
+        CheckConstraint("length(full_name) BETWEEN 2 AND 100", name="ck_admins_full_name"),
         CheckConstraint("role IN ('owner', 'editor')", name="ck_admins_role"),
     )
 
