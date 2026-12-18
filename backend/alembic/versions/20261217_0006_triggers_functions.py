@@ -37,8 +37,10 @@ def upgrade() -> None:
         DECLARE kind text; count_items integer;
         BEGIN SELECT p.kind INTO kind FROM products p WHERE p.id = NEW.product_id;
         IF kind IS DISTINCT FROM 'package' THEN RAISE EXCEPTION 'package_items require a package'; END;
-        SELECT count(*) INTO count_items FROM package_items WHERE product_id = NEW.product_id;
-        IF count_items >= 12 THEN RAISE EXCEPTION 'package has more than 12 items'; END;
+        IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND NEW.product_id IS DISTINCT FROM OLD.product_id) THEN
+          SELECT count(*) INTO count_items FROM package_items WHERE product_id = NEW.product_id;
+          IF count_items >= 12 THEN RAISE EXCEPTION 'package has more than 12 items'; END IF;
+        END IF;
         RETURN NEW; END;
         $$ LANGUAGE plpgsql;
         """)
@@ -85,12 +87,17 @@ def upgrade() -> None:
             op.execute(f"CREATE TRIGGER IF NOT EXISTS tr_{table}_forbid_id BEFORE UPDATE OF id ON {table} BEGIN SELECT RAISE(ABORT, 'primary key update is forbidden'); END")
         op.execute("CREATE TRIGGER IF NOT EXISTS tr_products_price_history AFTER UPDATE OF base_price_kes ON products BEGIN INSERT INTO product_price_history(product_id, old_price_kes, new_price_kes, created_at) SELECT NEW.id, OLD.base_price_kes, NEW.base_price_kes, CURRENT_TIMESTAMP WHERE OLD.base_price_kes IS NOT NEW.base_price_kes; END")
         op.execute("CREATE TRIGGER IF NOT EXISTS tr_variants_price_history AFTER UPDATE OF price_kes ON product_variants BEGIN INSERT INTO product_price_history(product_id, variant_id, old_price_kes, new_price_kes, created_at) SELECT NEW.product_id, NEW.id, OLD.price_kes, NEW.price_kes, CURRENT_TIMESTAMP WHERE OLD.price_kes IS NOT NEW.price_kes; END")
-        op.execute("CREATE TRIGGER IF NOT EXISTS tr_package_items_kind BEFORE INSERT ON package_items WHEN (SELECT kind FROM products WHERE id = NEW.product_id) IS NOT 'package' BEGIN SELECT RAISE(ABORT, 'package_items require a package'); END")
-        op.execute("CREATE TRIGGER IF NOT EXISTS tr_package_items_limit BEFORE INSERT ON package_items WHEN (SELECT count(*) FROM package_items WHERE product_id = NEW.product_id) >= 12 BEGIN SELECT RAISE(ABORT, 'package has more than 12 items'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_package_items_kind_insert BEFORE INSERT ON package_items WHEN (SELECT kind FROM products WHERE id = NEW.product_id) IS NOT 'package' BEGIN SELECT RAISE(ABORT, 'package_items require a package'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_package_items_kind_update BEFORE UPDATE OF product_id ON package_items WHEN (SELECT kind FROM products WHERE id = NEW.product_id) IS NOT 'package' BEGIN SELECT RAISE(ABORT, 'package_items require a package'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_package_items_limit_insert BEFORE INSERT ON package_items WHEN (SELECT count(*) FROM package_items WHERE product_id = NEW.product_id) >= 12 BEGIN SELECT RAISE(ABORT, 'package has more than 12 items'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_package_items_limit_update BEFORE UPDATE OF product_id ON package_items WHEN NEW.product_id <> OLD.product_id AND (SELECT count(*) FROM package_items WHERE product_id = NEW.product_id) >= 12 BEGIN SELECT RAISE(ABORT, 'package has more than 12 items'); END")
         op.execute("CREATE TRIGGER IF NOT EXISTS tr_inquiry_media_origin BEFORE INSERT ON inquiry_media WHEN (SELECT origin FROM media_assets WHERE id = NEW.media_asset_id) IS NOT 'customer' BEGIN SELECT RAISE(ABORT, 'inquiry media must be customer-origin'); END")
-        op.execute("CREATE TRIGGER IF NOT EXISTS tr_products_slug BEFORE INSERT ON products WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
-        op.execute("CREATE TRIGGER IF NOT EXISTS tr_services_slug BEFORE INSERT ON services WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
-        op.execute("CREATE TRIGGER IF NOT EXISTS tr_occasions_slug BEFORE INSERT ON occasions WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_products_slug_insert BEFORE INSERT ON products WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' OR NEW.slug GLOB '*-' OR NEW.slug GLOB '-*' OR NEW.slug GLOB '*--*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_products_slug_update BEFORE UPDATE OF slug ON products WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' OR NEW.slug GLOB '*-' OR NEW.slug GLOB '-*' OR NEW.slug GLOB '*--*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_services_slug_insert BEFORE INSERT ON services WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' OR NEW.slug GLOB '*-' OR NEW.slug GLOB '-*' OR NEW.slug GLOB '*--*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_services_slug_update BEFORE UPDATE OF slug ON services WHEN NEW.slug IS NULL OR NEW.slug = 'images' OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' OR NEW.slug GLOB '*-' OR NEW.slug GLOB '-*' OR NEW.slug GLOB '*--*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_occasions_slug_insert BEFORE INSERT ON occasions WHEN NEW.slug IS NULL OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' OR NEW.slug GLOB '*-' OR NEW.slug GLOB '-*' OR NEW.slug GLOB '*--*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
+        op.execute("CREATE TRIGGER IF NOT EXISTS tr_occasions_slug_update BEFORE UPDATE OF slug ON occasions WHEN NEW.slug IS NULL OR NEW.slug GLOB '*[^a-z0-9]*' OR NEW.slug NOT GLOB '[a-z0-9]*' OR NEW.slug GLOB '*-' OR NEW.slug GLOB '-*' OR NEW.slug GLOB '*--*' BEGIN SELECT RAISE(ABORT, 'invalid slug'); END")
 
 
 def downgrade() -> None:
@@ -105,6 +112,10 @@ def downgrade() -> None:
         op.execute("DROP TRIGGER IF EXISTS tr_variants_price_history ON product_variants")
         op.execute("DROP TRIGGER IF EXISTS tr_package_items_check ON package_items")
         op.execute("DROP TRIGGER IF EXISTS tr_inquiry_media_check ON inquiry_media")
+        op.execute("DROP TRIGGER IF EXISTS tr_products_slug ON products")
+        op.execute("DROP TRIGGER IF EXISTS tr_services_slug ON services")
+        op.execute("DROP TRIGGER IF EXISTS tr_occasions_slug ON occasions")
+        op.execute("DROP FUNCTION IF EXISTS validate_slug() CASCADE")
         op.execute("DROP FUNCTION IF EXISTS set_updated_at() CASCADE")
         op.execute("DROP FUNCTION IF EXISTS forbid_id_update() CASCADE")
         op.execute("DROP FUNCTION IF EXISTS package_items_check() CASCADE")
@@ -116,6 +127,6 @@ def downgrade() -> None:
         for table in UPDATED_TABLES:
             op.execute(f"DROP TRIGGER IF EXISTS tr_{table}_updated_at")
             op.execute(f"DROP TRIGGER IF EXISTS tr_{table}_forbid_id")
-        for name in ("tr_products_price_history","tr_variants_price_history","tr_package_items_kind","tr_package_items_limit","tr_inquiry_media_origin"):
+        for name in ("tr_products_price_history","tr_variants_price_history","tr_package_items_kind_insert","tr_package_items_kind_update","tr_package_items_limit_insert","tr_package_items_limit_update","tr_inquiry_media_origin","tr_products_slug_insert","tr_products_slug_update","tr_services_slug_insert","tr_services_slug_update","tr_occasions_slug_insert","tr_occasions_slug_update"):
             op.execute(f"DROP TRIGGER IF EXISTS {name}")
         op.execute("DROP TABLE IF EXISTS order_ref_counter")
