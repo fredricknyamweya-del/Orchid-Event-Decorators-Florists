@@ -245,7 +245,7 @@ def sync_product_relations(db, record: Product, product: dict) -> None:
     db.execute(ProductImage.__table__.delete().where(ProductImage.product_id == record.id))
     db.execute(PackageItem.__table__.delete().where(PackageItem.product_id == record.id))
 
-    if product["kind"] if "kind" in product else product["category"] == "package":
+    if product["category"] == "package":
         names = product["includes"] or []
         for sort_order, item_name in enumerate(names[:12]):
             db.add(PackageItem(product_id=record.id, item_name=item_name, quantity=1, sort_order=sort_order))

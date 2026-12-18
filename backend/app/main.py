@@ -73,7 +73,7 @@ def absolute_url(path: str) -> str:
 
 def json_ld_script(value: dict) -> str:
     payload = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    payload = payload.replace("</", "<\\/")
+    payload = payload.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     return f'<script type="application/ld+json">{payload}</script>'
 
 
@@ -547,6 +547,8 @@ def create_app() -> Flask:
             candidate = frontend_directory / path
             if candidate.is_file():
                 return send_from_directory(frontend_directory, path)
+            if not spa_shell.is_file():
+                return error_response(404, "not_found", "The requested resource was not found.")
             if route_path == "assets" or route_path.startswith("assets/"):
                 abort(404)
             if route_path == "admin" or route_path.startswith("admin/"):
@@ -556,13 +558,7 @@ def create_app() -> Flask:
                     f"/{route_path}",
                     robots="noindex,nofollow",
                 )
-            return render_spa(
-                f"Page not found | {SITE_NAME}",
-                "This page could not be found.",
-                f"/{route_path}",
-                status=404,
-                robots="noindex,nofollow",
-            )
+            return error_response(404, "not_found", "The requested resource was not found.")
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)

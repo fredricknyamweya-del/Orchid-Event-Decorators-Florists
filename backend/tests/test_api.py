@@ -146,7 +146,7 @@ def test_seo_canonical_and_head_support(client):
     head = client.head("/")
     assert head.status_code == 200
     assert head.data == b""
-    assert b"text/html" not in head.headers["Content-Type"] or head.headers["Content-Type"].startswith("text/html")
+    assert "text/html" not in head.headers["Content-Type"] or head.headers["Content-Type"].startswith("text/html")
 
 
 def test_gzip_is_negotiated_for_large_text_responses(client):
