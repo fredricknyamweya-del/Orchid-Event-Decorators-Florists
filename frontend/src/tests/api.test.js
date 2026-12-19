@@ -44,6 +44,7 @@ describe("api", () => {
     });
     expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/api/auth/login");
     expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+    expect(fetchMock.mock.calls[0][1].credentials).toBe("include");
     expect(fetchMock.mock.calls[0][1].headers.get("Content-Type")).toBe("application/json");
     expect(fetchMock.mock.calls[0][1].body).toBe(
       JSON.stringify({ email: "admin@example.com", password: "secret" }),

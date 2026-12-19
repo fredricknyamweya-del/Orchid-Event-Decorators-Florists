@@ -41,7 +41,7 @@ describe("review moderation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve review by Amina" }));
 
     await waitFor(() => expect(apiMocks.moderateReview).toHaveBeenCalledWith(12, "approved"));
-    expect(await screen.findByText("Published")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Review published on the storefront.");
+    expect(await screen.findByText("Review published on the storefront.")).toBeInTheDocument();
+    expect(screen.getAllByText("Published")).toHaveLength(2);
   });
 });

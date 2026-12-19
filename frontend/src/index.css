@@ -903,6 +903,11 @@ a {
   text-decoration: none;
 }
 
+.admin-nav {
+  display: grid;
+  gap: 0.35rem;
+}
+
 .admin-nav-link[aria-current="page"] {
   border-left-color: #98666e;
   background: #f5eeeb;
@@ -1570,6 +1575,11 @@ a {
     justify-content: center;
     border-left: 0;
     border-bottom: 2px solid transparent;
+  }
+
+  .admin-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   .admin-nav-link[aria-current="page"] {

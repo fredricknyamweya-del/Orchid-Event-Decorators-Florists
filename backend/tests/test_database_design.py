@@ -8,6 +8,32 @@ from app.core.database import Base
 from app.models.identity import RevokedToken
 
 
+def test_product_persistence_round_trip_and_serialization():
+    with SessionLocal() as db:
+        product = Product(
+            slug="serialized-persistence",
+            kind="bouquet",
+            name="Serialized Bouquet",
+            description="A persisted and serialized bouquet.",
+            base_price_kes=2750,
+            status="published",
+        )
+        db.add(product)
+        db.commit()
+
+    with SessionLocal() as db:
+        persisted = db.scalar(select(Product).where(Product.slug == "serialized-persistence"))
+        assert persisted is not None
+        assert persisted.name == "Serialized Bouquet"
+        assert persisted.base_price_kes == 2750
+
+        payload = persisted.to_dict()
+        assert payload["slug"] == "serialized-persistence"
+        assert payload["base_price_kes"] == 2750
+        assert persisted.serialize() == payload
+        assert payload["created_at"] is None or isinstance(payload["created_at"], str)
+
+
 def test_foreign_keys_are_enforced():
     with SessionLocal() as db:
         db.add(RevokedToken(admin_id=999999, jti="missing-admin", expires_at=__import__("datetime").datetime.now(__import__("datetime").UTC)))

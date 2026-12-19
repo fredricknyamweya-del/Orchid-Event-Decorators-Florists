@@ -231,6 +231,8 @@ def test_login_is_case_insensitive_and_returns_eight_hour_token(client):
     assert datetime.fromtimestamp(claims["exp"], UTC) - datetime.fromtimestamp(
         claims["iat"], UTC
     ) == timedelta(hours=8)
+    assert "orchid_admin_session" in response.headers.get("Set-Cookie", "")
+    assert "HttpOnly" in response.headers.get("Set-Cookie", "")
     current_admin = client.get(
         "/api/auth/me",
         headers={"Authorization": f"Bearer {body['access_token']}"},
@@ -238,6 +240,15 @@ def test_login_is_case_insensitive_and_returns_eight_hour_token(client):
     assert current_admin.status_code == 200
     assert current_admin.get_json() == {"email": ADMIN_EMAIL}
     assert current_admin.headers["Cache-Control"] == "no-store"
+
+    cookie_admin = client.get("/api/auth/me")
+    assert cookie_admin.status_code == 200
+    assert cookie_admin.get_json() == {"email": ADMIN_EMAIL}
+
+    logout = client.post("/api/auth/logout")
+    assert logout.status_code == 200
+    assert "Max-Age=0" in logout.headers.get("Set-Cookie", "")
+    assert_error(client.get("/api/auth/me"), 401, "unauthorized")
 
 
 def test_wrong_email_and_password_have_identical_response(client, monkeypatch):
