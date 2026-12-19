@@ -78,6 +78,52 @@ def test_health_and_unknown_route_error_shape(client):
     assert missing.mimetype == "text/html"
 
 
+def test_review_submission_requires_admin_approval_before_publication(client, admin_headers):
+    review_data = {
+        "name": "Review Queue Customer",
+        "rating": 5,
+        "comment": "The floral arrangements were lovely and arrived right on time.",
+    }
+
+    submitted = client.post("/api/reviews", json=review_data)
+    assert submitted.status_code == 201
+    review_id = submitted.get_json()["id"]
+    assert submitted.get_json()["status"] == "pending"
+
+    public_before_approval = client.get("/api/reviews")
+    assert public_before_approval.status_code == 200
+    assert all(review["id"] != review_id for review in public_before_approval.get_json())
+
+    unauthorized = client.get("/api/reviews/admin")
+    assert unauthorized.status_code == 401
+
+    admin_list = client.get("/api/reviews/admin", headers=admin_headers)
+    assert any(review["id"] == review_id for review in admin_list.get_json())
+
+    approved = client.patch(
+        f"/api/reviews/{review_id}",
+        json={"status": "approved"},
+        headers=admin_headers,
+    )
+    assert approved.status_code == 200
+    assert approved.get_json()["status"] == "approved"
+
+    public_after_approval = client.get("/api/reviews")
+    published = next(
+        review for review in public_after_approval.get_json() if review["id"] == review_id
+    )
+    assert published["name"] == review_data["name"]
+    assert published["text"] == review_data["comment"]
+
+
+def test_review_submission_validates_fields(client):
+    response = client.post(
+        "/api/reviews",
+        json={"name": "A", "rating": 6, "comment": "short"},
+    )
+    assert_error(response, 422, "validation_error")
+
+
 def test_seo_unknown_and_admin_routes(client):
     unknown = client.get("/some-missing-page")
     assert unknown.status_code == 404

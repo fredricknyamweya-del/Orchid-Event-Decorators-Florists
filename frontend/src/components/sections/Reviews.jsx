@@ -1,16 +1,33 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import reviews from "../../data/reviews.js";
+import { api } from "../../api.js";
 import Modal from "../ui/Modal.jsx";
 import StarRating from "../ui/StarRating.jsx";
 import ReviewForm from "../forms/ReviewForm.jsx";
 
 function Reviews() {
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+  const [submittedReviews, setSubmittedReviews] = useState([]);
+  const visibleReviews = useMemo(
+    () => [...submittedReviews, ...reviews],
+    [submittedReviews],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.listReviews({ signal: controller.signal })
+      .then(setSubmittedReviews)
+      .catch(() => {
+        if (!controller.signal.aborted) setSubmittedReviews([]);
+      });
+    return () => controller.abort();
+  }, []);
+
   const averageRating = useMemo(
     () =>
-      reviews.reduce((total, review) => total + review.rating, 0) /
-      reviews.length,
-    [],
+      visibleReviews.reduce((total, review) => total + review.rating, 0) /
+      visibleReviews.length,
+    [visibleReviews],
   );
 
   return (
@@ -40,7 +57,7 @@ function Reviews() {
               rating={Math.round(averageRating)}
             />
             <strong>{averageRating.toFixed(1)}</strong>
-            <span>{reviews.length} customer reviews</span>
+            <span>{visibleReviews.length} customer reviews</span>
           </div>
         </div>
         <div
@@ -49,13 +66,13 @@ function Reviews() {
           role="region"
           tabIndex={0}
         >
-          {reviews.map((review) => (
+          {visibleReviews.map((review) => (
             <article className="review-card" key={review.id}>
               <StarRating rating={review.rating} />
-              <blockquote>{review.text}</blockquote>
+              <blockquote>{review.text || review.comment}</blockquote>
               <div className="review-author">
                 <strong>{review.name}</strong>
-                <span>{review.occasion}{review.location ? ` · ${review.location}` : ""}</span>
+                <span>{[review.occasion, review.location].filter(Boolean).join(" · ")}</span>
               </div>
             </article>
           ))}

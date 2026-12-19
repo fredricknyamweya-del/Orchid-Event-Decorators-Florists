@@ -894,13 +894,20 @@ a {
   min-height: 2.8rem;
   align-items: center;
   gap: 0.75rem;
-  border-left: 2px solid #98666e;
-  background: #f5eeeb;
+  border-left: 2px solid transparent;
+  background: transparent;
   padding: 0 0.85rem;
-  color: #432a30;
+  color: #756367;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 500;
   text-decoration: none;
+}
+
+.admin-nav-link[aria-current="page"] {
+  border-left-color: #98666e;
+  background: #f5eeeb;
+  color: #432a30;
+  font-weight: 700;
 }
 
 .admin-nav-icon {
@@ -1169,6 +1176,46 @@ a {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
+}
+
+.admin-reviews-table {
+  min-width: 58rem;
+}
+
+.admin-review-date {
+  display: block;
+  margin-top: 0.3rem;
+  color: #a08e8b;
+  font-size: 0.6rem;
+}
+
+.admin-review-copy {
+  max-width: 28rem;
+  color: #756567 !important;
+  line-height: 1.55;
+  white-space: normal;
+}
+
+.admin-review-status {
+  display: inline-block;
+  border: 1px solid #ded5d0;
+  border-radius: 2rem;
+  padding: 0.3rem 0.55rem;
+  color: #68585a;
+  font-size: 0.6rem;
+  white-space: nowrap;
+}
+
+.admin-review-status.status-approved {
+  border-color: #c9dccb;
+  background: #f2f8f2;
+  color: #406647;
+}
+
+.admin-review-status.status-rejected {
+  border-color: #e5c4ba;
+  background: #fff5f1;
+  color: #8d4038;
 }
 
 .admin-products-table th {
@@ -1521,8 +1568,12 @@ a {
   .admin-nav-link {
     min-height: 3rem;
     justify-content: center;
-    border-top: 0;
-    border-bottom: 2px solid #95636c;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+  }
+
+  .admin-nav-link[aria-current="page"] {
+    border-bottom-color: #95636c;
   }
 
   .admin-topbar {

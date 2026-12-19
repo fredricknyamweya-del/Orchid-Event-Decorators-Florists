@@ -31,6 +31,7 @@ import { SESSION_EXPIRED_EVENT } from "./api.js";
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin.jsx"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
 const ProductsPage = lazy(() => import("./pages/admin/ProductsPage.jsx"));
+const ReviewsModeration = lazy(() => import("./pages/admin/ReviewsModeration.jsx"));
 
 function RouteHashScroller() {
   const { pathname, hash } = useLocation();
@@ -121,7 +122,9 @@ function AdminArea({ requireLogin = false }) {
         <AdminLogin onSignedIn={setToken} />
       ) : (
         <AdminLayout onSignOut={handleSignOut}>
-          <ProductsPage />
+          {pathname.startsWith("/admin/reviews")
+            ? <ReviewsModeration />
+            : <ProductsPage />}
         </AdminLayout>
       )}
     </>
