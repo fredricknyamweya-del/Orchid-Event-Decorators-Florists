@@ -38,7 +38,7 @@ pytest                                          # tests
 ruff check .                                    # lint
 ```
 
-**Backend environment (`backend/.env`)**
+**Backend environment (repository-root `.env`)**
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |

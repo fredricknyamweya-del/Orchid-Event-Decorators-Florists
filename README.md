@@ -114,7 +114,7 @@ Or create a free hosted database and copy its connection string.
 
 ```bash
 cd backend
-cp ../.env.example .env     # then fill in the values (see below)
+cp ../.env.example ../.env  # then fill in the values (see below)
 ```
 
 Install dependencies with either tool:
@@ -166,7 +166,7 @@ The site runs at http://localhost:5173.
 
 ## Environment Variables
 
-### Backend: `backend/.env`
+### Backend: root `.env`
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
