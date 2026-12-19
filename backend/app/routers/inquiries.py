@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import select
@@ -145,7 +145,7 @@ def update_inquiry_status(inquiry_id: int):
 		if inquiry is None:
 			return jsonify(detail="Inquiry not found."), 404
 		inquiry.status = status
-		inquiry.closed_at = __import__("datetime").datetime.now(__import__("datetime").UTC) if status == "closed" else None
+		inquiry.closed_at = datetime.now(UTC) if status == "closed" else None
 		db.commit()
 		customer = db.get(Customer, inquiry.customer_id)
 		return jsonify(inquiry_dict(inquiry, customer))

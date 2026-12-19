@@ -33,6 +33,7 @@ from app.core.database import SessionLocal
 from app.models.catalogue import Product, PackageItem, ProductImage
 from app.models.media import MediaAsset
 from app.routers.auth import auth_bp
+from app.routers.inquiries import inquiries_bp
 from app.routers.products import products_bp
 from app.routers.reviews import reviews_bp
 
@@ -616,6 +617,7 @@ def create_app() -> Flask:
             )
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(inquiries_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(reviews_bp)
 
