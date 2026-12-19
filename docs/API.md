@@ -1,6 +1,6 @@
 # API Documentation
 
-The Orchid API is implemented with Flask and SQLAlchemy. It provides admin authentication, product catalogue management, product image uploads, a health check, and static upload delivery.
+The Orchid API is implemented with Flask and SQLAlchemy. It provides admin authentication, product catalogue and review moderation, product image uploads, a health check, and static upload delivery.
 
 ## Base URL
 
@@ -239,6 +239,50 @@ Response: `201 Created`
 
 Use this response path as the product `image` field.
 
+## Reviews
+
+### `POST /api/reviews`
+
+Submits a customer review for admin moderation. Submission does not publish the review.
+
+Authentication: not required.
+
+Request:
+
+```json
+{
+  "name": "Amina",
+  "rating": 5,
+  "comment": "The flowers were beautiful and arrived on time."
+}
+```
+
+Response: `201 Created` with the review ID and `pending` status.
+
+### `GET /api/reviews`
+
+Returns approved, non-deleted reviews only. Authentication is not required.
+
+### `GET /api/reviews/admin`
+
+Returns all non-deleted submissions and their moderation status.
+
+Authentication: required.
+
+### `PATCH /api/reviews/{review_id}`
+
+Sets the review status to `approved` or `rejected`. Approved reviews appear in `GET /api/reviews`.
+
+Authentication: required.
+
+Request:
+
+```json
+{
+  "status": "approved"
+}
+```
+
 Errors:
 
 | Status | Meaning |
@@ -266,7 +310,7 @@ https://orchid-api.onrender.com/uploads/8f0f...png
 
 The API allows a single configured `FRONTEND_ORIGIN` and sends CORS headers for credentials and these methods and headers:
 
-- Methods: `GET`, `POST`, `PUT`, `DELETE`
+- Methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`
 - Preflight: `OPTIONS`
 - Headers: `Authorization`, `Content-Type`
 - Credentials: enabled

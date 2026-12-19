@@ -106,6 +106,35 @@ describe("api", () => {
     expect(fetchMock.mock.calls[2][1].body).toBeUndefined();
   });
 
+  it("submits reviews publicly and restricts listing and moderation to admin routes", async () => {
+    const { api } = await loadApi();
+    window.sessionStorage.setItem(TOKEN_KEY, "admin-jwt");
+    const review = { name: "Amina", rating: 5, comment: "Beautiful flowers, delivered on time." };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(201, { id: 8, status: "pending" }))
+      .mockResolvedValueOnce(response(200, [{ id: 8, name: "Amina", rating: 5, text: review.comment }]))
+      .mockResolvedValueOnce(response(200, [{ id: 8, name: "Amina", rating: 5, text: review.comment, status: "pending" }]))
+      .mockResolvedValueOnce(response(200, { id: 8, status: "approved" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.submitReview(review);
+    await api.listReviews();
+    await api.adminReviews();
+    await api.moderateReview(8, "approved");
+
+    expect(fetchMock.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+      ["http://localhost:8000/api/reviews", "POST"],
+      ["http://localhost:8000/api/reviews", "GET"],
+      ["http://localhost:8000/api/reviews/admin", "GET"],
+      ["http://localhost:8000/api/reviews/8", "PATCH"],
+    ]);
+    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBeNull();
+    expect(fetchMock.mock.calls[2][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
+    expect(fetchMock.mock.calls[3][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(review);
+    expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ status: "approved" });
+  });
+
   it("does not send demo tokens and resolves demo identity only in development", async () => {
     const { api } = await loadApi({ demoAuth: "true", dev: true });
     const fetchMock = vi.fn();

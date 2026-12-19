@@ -114,6 +114,10 @@ def create_app() -> Flask:
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024 + 64 * 1024
 
+    from app.utils.serialization import serialize_value
+
+    app.json.default = serialize_value
+
     def database_migration_error(error):
         message = str(error).lower()
         return "no such table" in message or "undefinedtable" in message
@@ -183,7 +187,7 @@ def create_app() -> Flask:
         app,
         origins=[FRONTEND_ORIGIN],
         supports_credentials=True,
-        methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -220,13 +224,21 @@ def create_app() -> Flask:
         elif path.startswith("/assets/") and HASHED_ASSET_PATTERN.search(path):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
 
-        if path == "/api/auth" or path.startswith("/api/auth/") or path.startswith("/api/products") and request.method in {
+        if (
+            path == "/api/auth"
+            or path.startswith("/api/auth/")
+            or path == "/api/reviews/admin"
+            or path.startswith("/api/reviews/") and request.method == "PATCH"
+            or path.startswith("/api/products") and request.method in {
             "POST",
             "PUT",
             "DELETE",
-        }:
+            }
+        ):
             response.headers["Cache-Control"] = "no-store"
         elif path == "/api/products" and request.method == "GET":
+            response.headers["Cache-Control"] = "public, max-age=60"
+        elif path == "/api/reviews" and request.method == "GET":
             response.headers["Cache-Control"] = "public, max-age=60"
 
         content_type = response.mimetype or ""

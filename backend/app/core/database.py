@@ -19,6 +19,14 @@ NAMING_CONVENTION = {
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
+    def to_dict(self, excludes=None):
+        from app.utils.serialization import serialize_model
+
+        return serialize_model(self, excludes=excludes)
+
+    def serialize(self, excludes=None):
+        return self.to_dict(excludes=excludes)
+
 
 if DATABASE_URL.startswith("sqlite"):
     if DATABASE_URL.startswith("sqlite:///instance/"):
