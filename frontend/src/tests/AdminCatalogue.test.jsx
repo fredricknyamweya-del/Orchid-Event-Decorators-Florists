@@ -50,6 +50,7 @@ async function openCreateForm() {
   const file = new File(["photo"], "garden.jpg", { type: "image/jpeg" });
   fireEvent.change(screen.getByLabelText("Upload product image"), { target: { files: [file] } });
   await waitFor(() => expect(apiMocks.uploadImage).toHaveBeenCalledWith(file));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save product" })).toBeEnabled());
   return file;
 }
 

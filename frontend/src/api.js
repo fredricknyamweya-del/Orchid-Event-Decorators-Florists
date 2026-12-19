@@ -7,7 +7,7 @@ const API_BASE_URL = (
 );
 const TOKEN_KEY = "orchid-admin-token";
 const DEMO_TOKEN_PREFIX = "orchid-demo:";
-const DEMO_AUTH_ENABLED = import.meta.env.VITE_DEMO_AUTH !== "false";
+const DEMO_AUTH_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_AUTH !== "false";
 const REQUEST_TIMEOUT_MS = 15000;
 const SESSION_EXPIRED_EVENT = "orchid-admin-session-expired";
 

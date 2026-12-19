@@ -229,6 +229,15 @@ describe("api", () => {
     window.removeEventListener(SESSION_EXPIRED_EVENT, listener);
   });
 
+  it("maps an authenticated 401 to the session-expired message", async () => {
+    const { api } = await loadApi();
+    window.sessionStorage.setItem(TOKEN_KEY, "expired-jwt");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(401, { detail: "expired" })));
+    await expect(api.getMe()).rejects.toMatchObject({
+      message: "Session expired. Please sign in again.",
+    });
+  });
+
   it("does not set multipart Content-Type and builds asset URLs correctly", async () => {
     const { api, assetUrl } = await loadApi({ apiUrl: "https://api.example.test/" });
     window.sessionStorage.setItem(TOKEN_KEY, "real-jwt");
@@ -237,10 +246,12 @@ describe("api", () => {
     await api.uploadProductImage(new File(["image"], "photo.jpg", { type: "image/jpeg" }));
     expect(fetchMock.mock.calls[0][1].headers.has("Content-Type")).toBe(false);
     expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer real-jwt");
+    expect(fetchMock.mock.calls[0][1].body.has("image")).toBe(true);
     expect(fetchMock.mock.calls[0][1].body.get("image")).toBeInstanceOf(File);
 
     expect(assetUrl("https://cdn.example.test/image.jpg")).toBe("https://cdn.example.test/image.jpg");
     expect(assetUrl("/images/bouquets/rose.jpg")).toBe("/images/bouquets/rose.jpg");
+    expect(assetUrl("/other/static/path")).toBe("/other/static/path");
     expect(assetUrl("/uploads/photo.jpg")).toBe("https://api.example.test/uploads/photo.jpg");
     const sameOriginApi = await loadApi({ apiUrl: "" });
     expect(sameOriginApi.assetUrl("/uploads/photo.jpg")).toBe("/uploads/photo.jpg");
