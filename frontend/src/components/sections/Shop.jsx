@@ -44,7 +44,7 @@ function Shop() {
           role="tabpanel"
           tabIndex={0}
         >
-          {catalogError && (
+          {import.meta.env.DEV && catalogError && (
             <p className="col-span-full text-center text-sm text-wine-muted" role="status">
               The live catalogue is unavailable. Showing the saved sample
               products instead.

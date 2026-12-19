@@ -6,6 +6,7 @@ import {
   useReducer,
   useState,
 } from "react";
+import { useProducts } from "./ProductsContext.jsx";
 
 const STORAGE_KEY = "orchid-florist-cart";
 
@@ -87,14 +88,45 @@ export function cartReducer(state, action) {
     case "clear":
       return { ...state, items: [] };
 
+    case "reconcile": {
+      const productsById = new Map(action.products.map((product) => [product.id, product]));
+      const items = state.items.flatMap((item) => {
+        const product = productsById.get(item.id);
+        return product
+          ? [{ ...item, name: product.name, price: product.price, image: product.image }]
+          : [];
+      });
+      const unchanged = items.length === state.items.length && items.every(
+        (item, index) =>
+          item.name === state.items[index].name &&
+          item.price === state.items[index].price &&
+          item.image === state.items[index].image,
+      );
+      return unchanged ? state : { ...state, items };
+    }
+
     default:
       return state;
   }
 }
 
 export function CartProvider({ children }) {
+  const { products, hasLiveProducts } = useProducts();
   const [state, dispatch] = useReducer(cartReducer, undefined, loadInitialState);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [cartNotice, setCartNotice] = useState("");
+
+  useEffect(() => {
+    if (!hasLiveProducts) return;
+    const liveIds = new Set(products.map((product) => product.id));
+    const removedCount = state.items.filter((item) => !liveIds.has(item.id)).length;
+    dispatch({ type: "reconcile", products });
+    if (removedCount > 0) {
+      setCartNotice(
+        `${removedCount} cart item${removedCount === 1 ? " was" : "s were"} removed because ${removedCount === 1 ? "it is" : "they are"} no longer available.`,
+      );
+    }
+  }, [hasLiveProducts, products, state.items]);
 
   useEffect(() => {
     try {
@@ -118,6 +150,8 @@ export function CartProvider({ children }) {
       items: state.items,
       subtotal,
       itemCount,
+      cartNotice,
+      clearCartNotice: () => setCartNotice(""),
       isCartOpen,
       openCart: () => setIsCartOpen(true),
       closeCart: () => setIsCartOpen(false),
@@ -127,7 +161,7 @@ export function CartProvider({ children }) {
         dispatch({ type: "setQuantity", id, quantity }),
       clearCart: () => dispatch({ type: "clear" }),
     };
-  }, [isCartOpen, state.items]);
+  }, [cartNotice, isCartOpen, state.items]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

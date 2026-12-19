@@ -26,6 +26,8 @@ function CartDrawer() {
   const {
     items,
     subtotal,
+    cartNotice,
+    clearCartNotice,
     isCartOpen,
     closeCart,
     removeItem,
@@ -118,6 +120,12 @@ function CartDrawer() {
         ) : (
           <>
             <div className="cart-drawer-content">
+              {cartNotice && (
+                <p aria-live="polite" className="cart-config-note" role="status">
+                  {cartNotice}{" "}
+                  <button onClick={clearCartNotice} type="button">Dismiss</button>
+                </p>
+              )}
               <div aria-label="Cart items" className="cart-items-list">
                 {items.map((item) => (
                   <CartItem
