@@ -15,7 +15,7 @@ A React storefront and Flask catalogue for a Nairobi florist. Customers browse b
 - Flask REST product and image APIs backed by SQLAlchemy
 - SQLite defaults for local development and PostgreSQL support through `DATABASE_URL`
 
-The frontend defaults to client-side demo admin mode. Demo mode accepts a valid email address and a non-empty password without verifying credentials. Set `VITE_DEMO_AUTH=false` before using the backend admin authentication.
+In development, client-side demo admin mode is enabled unless `VITE_DEMO_AUTH=false`. It accepts a valid email address and a non-empty password without verifying credentials, shows a preview-only catalogue, and cannot be used in production. Set `VITE_DEMO_AUTH=false` for any real backend-authenticated run.
 
 ## Tech Stack
 
@@ -385,3 +385,4 @@ See `docs/DEPLOYMENT.md` for additional notes.
 - `docs/DATABASE.md`: database documentation
 - `docs/DEPLOYMENT.md`: deployment documentation
 - `docs/FRONTEND_AUDIT.md`: detailed frontend code audit
+- `docs/CONNECTING.md`: clean-clone setup, frontend/backend connection, smoke checks, and troubleshooting

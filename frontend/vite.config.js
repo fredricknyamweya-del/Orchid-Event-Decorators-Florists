@@ -90,6 +90,13 @@ export default defineConfig(({ mode }) => {
 
   return {
   plugins: [seoFoundationPlugin(environment.VITE_SITE_URL), react()],
+  // Optional local proxy when VITE_API_URL is empty:
+  // server: {
+  //   proxy: {
+  //     "/api": "http://localhost:8000",
+  //     "/uploads": "http://localhost:8000",
+  //   },
+  // },
   test: {
     environment: "jsdom",
     globals: true,
