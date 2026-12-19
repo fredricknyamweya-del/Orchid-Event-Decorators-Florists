@@ -90,7 +90,7 @@ Admin access uses one account defined in environment variables and a short-lived
 
 **Demo mode is on by default.** When `VITE_DEMO_AUTH` is not set to `false`, the frontend accepts any valid email address and any non-empty password, stores a token that starts with `orchid-demo:` and never calls the backend. The backend does not accept that token, so product changes fail with 401. Every production build must set `VITE_DEMO_AUTH=false`.
 
-**Creating the admin account:** generate a bcrypt hash of the chosen password (the command is in `backend/.env.example`), then set `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` and a long random `SECRET_KEY`. There is no sign-up and no password reset; changing the password means generating a new hash.
+**Creating the admin account:** generate a bcrypt hash of the chosen password with `backend/scripts/hash_password.py`, then set `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` and a long random `SECRET_KEY` in the root `.env.example` copy. There is no sign-up and no password reset; changing the password means generating a new hash.
 
 Login request and response:
 
