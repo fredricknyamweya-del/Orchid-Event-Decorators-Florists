@@ -114,8 +114,12 @@ Or create a free hosted database and copy its connection string.
 
 ```bash
 cd backend
-cp ../.env.example ../.env  # then fill in the values (see below)
 ```
+
+No `.env` file is needed for local development. The backend uses SQLite and a
+temporary signing key by default; admin login stays unavailable until admin
+credentials are configured. To override settings, optionally copy
+`../.env.example` to `../.env` and fill in the values.
 
 Install dependencies with either tool:
 
@@ -126,16 +130,18 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Copy the root `.env.example` to `.env`. Generate `SECRET_KEY` with:
+For configured admin access or production, generate `SECRET_KEY` with:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
 Generate a bcrypt password hash with `python scripts/hash_password.py`, then set
-`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SECRET_KEY`, and `DATABASE_URL` in `.env`.
+`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, `SECRET_KEY`, and `DATABASE_URL` as
+environment variables or in the optional root `.env`.
 The maintenance commands `purge`, `anonymise`, and `orphan-files` require only a
-migrated database and `DATABASE_URL`; web startup still validates all web secrets. The API does not create tables at startup.
+migrated database and `DATABASE_URL`; production web startup requires all web
+secrets. The API does not create tables at startup.
 Apply the Alembic migration, seed missing fallback products, then start the API:
 
 ```bash
@@ -166,19 +172,19 @@ The site runs at http://localhost:5173.
 
 ## Environment Variables
 
-### Backend: root `.env`
+### Backend: optional root `.env` or environment variables
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | No | `sqlite:///./orchid.db` | SQLAlchemy database URL |
-| `SECRET_KEY` | Yes | Empty | Signs and verifies HS256 admin JWTs |
-| `ADMIN_EMAIL` | Yes | Empty | Only accepted admin email |
-| `ADMIN_PASSWORD_HASH` | Yes | Empty | bcrypt password hash for the admin |
+| `SECRET_KEY` | Production | Temporary per-process key in development | Signs and verifies HS256 admin JWTs |
+| `ADMIN_EMAIL` | Production | Empty; admin login unavailable | Only accepted admin email |
+| `ADMIN_PASSWORD_HASH` | Production | Empty; admin login unavailable | bcrypt password hash for the admin |
 | `FRONTEND_ORIGIN` | No | `http://localhost:5173` | Single allowed CORS origin |
 | `UPLOAD_DIR` | No | `uploads` | Server-side product image directory |
 
-Startup fails if `SECRET_KEY`, `ADMIN_EMAIL`, or `ADMIN_PASSWORD_HASH` is empty,
-or if `SECRET_KEY` is shorter than 32 characters.
+Production startup fails if `SECRET_KEY`, `ADMIN_EMAIL`, or
+`ADMIN_PASSWORD_HASH` is empty, or if `SECRET_KEY` is shorter than 32 characters.
 
 ### Frontend: `frontend/.env`
 

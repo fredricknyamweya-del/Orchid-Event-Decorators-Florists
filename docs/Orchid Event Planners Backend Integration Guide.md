@@ -38,18 +38,19 @@ pytest                                          # tests
 ruff check .                                    # lint
 ```
 
-**Backend environment (repository-root `.env`)**
+**Backend environment (optional repository-root `.env` or environment variables)**
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `DATABASE_URL` | No | `sqlite:///./orchid.db` | SQLAlchemy database URL |
-| `SECRET_KEY` | Yes | empty | Signs and verifies HS256 admin tokens |
-| `ADMIN_EMAIL` | Yes | empty | The only accepted admin email |
-| `ADMIN_PASSWORD_HASH` | Yes | empty | bcrypt hash of the admin password |
+| `SECRET_KEY` | Production | temporary per-process key in development | Signs and verifies HS256 admin tokens |
+| `ADMIN_EMAIL` | Production | empty; admin login unavailable | The only accepted admin email |
+| `ADMIN_PASSWORD_HASH` | Production | empty; admin login unavailable | bcrypt hash of the admin password |
 | `FRONTEND_ORIGIN` | No | `http://localhost:5173` | The single allowed CORS origin |
 | `UPLOAD_DIR` | No | `uploads` | Folder for uploaded product images |
 
-Startup fails if `SECRET_KEY`, `ADMIN_EMAIL` or `ADMIN_PASSWORD_HASH` is empty.
+No `.env` is needed for local development. Production startup fails if
+`SECRET_KEY`, `ADMIN_EMAIL` or `ADMIN_PASSWORD_HASH` is empty.
 
 **Frontend environment (`frontend/.env`)**
 
