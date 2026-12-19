@@ -13,7 +13,7 @@ import CartDrawer from "./components/shop/CartDrawer.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
 import { ProductsProvider } from "./context/ProductsContext.jsx";
 import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useActiveSection } from "./hooks/useActiveSection.js";
 import Seo from "./components/Seo.jsx";
 import NotFound from "./pages/NotFound.jsx";
@@ -92,6 +92,7 @@ function AdminArea({ requireLogin = false }) {
   const [token, setToken] = useState(() =>
     window.sessionStorage.getItem("orchid-admin-token"),
   );
+  const handleSignOut = useCallback(() => setToken(null), []);
 
   useEffect(() => {
     function handleSessionExpired(event) {
@@ -119,7 +120,7 @@ function AdminArea({ requireLogin = false }) {
       ) : !token ? (
         <AdminLogin onSignedIn={setToken} />
       ) : (
-        <AdminLayout onSignOut={() => setToken(null)}>
+        <AdminLayout onSignOut={handleSignOut}>
           <ProductsPage />
         </AdminLayout>
       )}

@@ -6,7 +6,8 @@ import {
   useMemo,
   useState,
 } from "react";
-import { api } from "../api.js";
+import { useLocation } from "react-router-dom";
+import { api, DEMO_AUTH_ENABLED, DEMO_TOKEN_PREFIX, TOKEN_KEY } from "../api.js";
 import { bouquets, giftPackages } from "../data/products.js";
 
 const ProductsContext = createContext(null);
@@ -47,6 +48,7 @@ export function isValidProduct(product) {
 }
 
 export function ProductsProvider({ children }) {
+  const { pathname } = useLocation();
   const [products, setProducts] = useState(fallbackProducts);
   const [catalogError, setCatalogError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -92,6 +94,19 @@ export function ProductsProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const token = window.sessionStorage.getItem(TOKEN_KEY);
+    const demoPreview =
+      DEMO_AUTH_ENABLED &&
+      pathname.startsWith("/admin") &&
+      (!token || token.startsWith(DEMO_TOKEN_PREFIX));
+    if (demoPreview) {
+      setProducts(fallbackProducts);
+      setCatalogError("");
+      setHasLiveProducts(false);
+      setIsLoading(false);
+      return undefined;
+    }
+
     const controller = new AbortController();
     refreshProducts({ signal: controller.signal }).catch((error) => {
       if (!controller.signal.aborted) {
@@ -103,7 +118,7 @@ export function ProductsProvider({ children }) {
       }
     });
     return () => controller.abort();
-  }, [refreshProducts]);
+  }, [pathname, refreshProducts]);
 
   const value = useMemo(
     () => ({ products, catalogError, hasLiveProducts, isLoading, refreshProducts }),

@@ -7,7 +7,7 @@ const API_BASE_URL = (
 );
 const TOKEN_KEY = "orchid-admin-token";
 const DEMO_TOKEN_PREFIX = "orchid-demo:";
-const DEMO_AUTH_ENABLED = import.meta.env.VITE_DEMO_AUTH !== "false";
+const DEMO_AUTH_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_AUTH !== "false";
 const REQUEST_TIMEOUT_MS = 15000;
 const SESSION_EXPIRED_EVENT = "orchid-admin-session-expired";
 
@@ -228,7 +228,7 @@ export const api = {
   /** @param {RequestInit & {signal?: AbortSignal}} [options] @returns {Promise<{email: string}>} */
   currentAdmin: (options) => {
     const token = window.sessionStorage.getItem(TOKEN_KEY);
-    if (token?.startsWith(DEMO_TOKEN_PREFIX)) {
+    if (DEMO_AUTH_ENABLED && token?.startsWith(DEMO_TOKEN_PREFIX)) {
       try {
         return Promise.resolve({
           email: decodeURIComponent(token.slice(DEMO_TOKEN_PREFIX.length)),
@@ -290,7 +290,7 @@ export const api = {
   /** @param {RequestInit & {signal?: AbortSignal}} [options] @returns {Promise<{email: string}>} */
   getMe: (options) => {
     const token = window.sessionStorage.getItem(TOKEN_KEY);
-    if (token?.startsWith(DEMO_TOKEN_PREFIX)) {
+    if (DEMO_AUTH_ENABLED && token?.startsWith(DEMO_TOKEN_PREFIX)) {
       try {
         return Promise.resolve({
           email: decodeURIComponent(token.slice(DEMO_TOKEN_PREFIX.length)),
@@ -307,7 +307,7 @@ export const api = {
   },
 };
 
-export { API_BASE_URL, DEMO_AUTH_ENABLED, SESSION_EXPIRED_EVENT, TOKEN_KEY };
+export { API_BASE_URL, DEMO_AUTH_ENABLED, DEMO_TOKEN_PREFIX, SESSION_EXPIRED_EVENT, TOKEN_KEY };
 
 /** Convert an API or frontend asset path to a usable browser URL. */
 export function assetUrl(path) {

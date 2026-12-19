@@ -12,11 +12,17 @@ function AdminLayout({ children, onSignOut }) {
       .then(({ email }) => {
         setAdminEmail(email);
       })
-      .catch(() => {
-        // Backend verification is unavailable during local preview.
+      .catch((error) => {
+        if (controller.signal.aborted || error?.status === 401) return;
+        window.sessionStorage.removeItem(TOKEN_KEY);
+        onSignOut();
+        navigate("/admin/login", {
+          replace: true,
+          state: { message: "Unable to verify your session. Please sign in again." },
+        });
       });
     return () => controller.abort();
-  }, []);
+  }, [navigate, onSignOut]);
 
   function signOut() {
     window.sessionStorage.removeItem(TOKEN_KEY);

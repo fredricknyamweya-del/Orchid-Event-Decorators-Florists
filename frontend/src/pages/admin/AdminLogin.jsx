@@ -13,9 +13,18 @@ function AdminLogin({ onSignedIn }) {
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    const normalizedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (!password.trim()) {
+      setError("Enter your password.");
+      return;
+    }
     setIsSubmitting(true);
     try {
-      const { access_token: token } = await api.login(email, password);
+      const { access_token: token } = await api.login(normalizedEmail, password);
       window.sessionStorage.setItem(TOKEN_KEY, token);
       onSignedIn(token);
       navigate("/admin", { replace: true });
@@ -44,9 +53,8 @@ function AdminLogin({ onSignedIn }) {
           <p>Sign in to manage your products, prices, and catalogue imagery.</p>
           {DEMO_AUTH_ENABLED && (
             <p className="admin-login-demo-note" role="note">
-              Demo access is enabled while the backend is being completed. Use
-              any valid email address and a non-empty password. This sign-in is
-              for local preview only and is not secure for production.
+              Development preview sign-in is enabled. Catalogue changes are
+              not saved, and this mode is unavailable in production.
             </p>
           )}
           <form className="admin-form" onSubmit={handleSubmit}>

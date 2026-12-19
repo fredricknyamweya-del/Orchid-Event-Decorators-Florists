@@ -1437,6 +1437,13 @@ a {
   font-size: 0.68rem;
 }
 
+.admin-field-error {
+  color: #8d4038;
+  font-size: 0.68rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
 .admin-editor-actions {
   display: flex;
   justify-content: flex-end;
