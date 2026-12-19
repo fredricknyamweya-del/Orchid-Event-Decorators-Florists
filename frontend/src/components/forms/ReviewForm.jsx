@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 import { createWhatsAppMessage } from "../../data/business.js";
+import { api } from "../../api.js";
 import StarRating from "../ui/StarRating.jsx";
 
 function ReviewForm({ onClose }) {
@@ -10,13 +11,14 @@ function ReviewForm({ onClose }) {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [whatsappUrl, setWhatsappUrl] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleRatingChange = (nextRating) => {
     setRating(nextRating);
     setErrors((currentErrors) => ({ ...currentErrors, rating: "" }));
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const nextErrors = {};
 
@@ -31,9 +33,15 @@ function ReviewForm({ onClose }) {
     setWhatsappUrl("");
     if (Object.keys(nextErrors).length > 0) return;
 
+    setIsSubmitting(true);
     try {
+      await api.submitReview({
+        name: name.trim(),
+        rating,
+        comment: review.trim(),
+      });
       const message = [
-        createWhatsAppMessage("I'd like to leave a review."),
+        createWhatsAppMessage("I've submitted a review for the website."),
         `Name: ${name.trim()}`,
         `Rating: ${rating}/5`,
         `Review: ${review.trim()}`,
@@ -41,13 +49,15 @@ function ReviewForm({ onClose }) {
       setWhatsappUrl(buildWhatsAppUrl(message));
     } catch (error) {
       setSubmitError(error.message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   if (whatsappUrl) {
     return (
       <div className="review-form" aria-live="polite" role="status">
-        <p className="review-follow-up-note">Your review is ready. Open WhatsApp when you are ready to send it.</p>
+        <p className="review-follow-up-note">Your review was sent to Orchid for approval. You can also send it directly on WhatsApp.</p>
         <a
           className="button button-whatsapp w-full"
           href={whatsappUrl}
@@ -116,11 +126,11 @@ function ReviewForm({ onClose }) {
         {errors.review && <span className="field-error" id="review-text-error">{errors.review}</span>}
       </div>
       <p className="review-follow-up-note">
-        Reviews are sent directly to Orchid via WhatsApp for a personal follow-up.
+        Your review goes to Orchid for approval before it appears on the website. You can also send it via WhatsApp.
       </p>
       {submitError && <p className="form-submit-error" role="alert">{submitError}</p>}
-      <button className="button button-dark w-full" type="submit">
-        Send Review via WhatsApp
+      <button className="button button-dark w-full" disabled={isSubmitting} type="submit">
+        {isSubmitting ? "Sending review..." : "Send Review"}
       </button>
     </form>
   );

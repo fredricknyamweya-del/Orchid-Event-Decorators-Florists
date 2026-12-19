@@ -274,6 +274,35 @@ export const api = {
   deleteProduct: (id) =>
     request(`/api/products/${encodeURIComponent(id)}`, { method: "DELETE", admin: true }),
 
+  /** @returns {Promise<Array<any>>} */
+  listReviews: async (options) => {
+    const reviews = await request("/api/reviews", { ...options, method: "GET" });
+    if (!Array.isArray(reviews)) {
+      throw new ApiError({
+        status: 200,
+        code: "invalid_response",
+        message: "The server returned an invalid review list.",
+      });
+    }
+    return reviews;
+  },
+
+  /** @param {{name: string, rating: number, comment: string}} review */
+  submitReview: (review) =>
+    request("/api/reviews", { method: "POST", body: JSON.stringify(review) }),
+
+  /** @returns {Promise<Array<any>>} */
+  adminReviews: (options) =>
+    request("/api/reviews/admin", { ...options, method: "GET", admin: true }),
+
+  /** @param {number} id @param {"approved"|"rejected"} status */
+  moderateReview: (id, status) =>
+    request(`/api/reviews/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      admin: true,
+      body: JSON.stringify({ status }),
+    }),
+
   /** @param {File} file @returns {Promise<{image: string}>} */
   uploadProductImage: (file) => {
     const body = new FormData();
