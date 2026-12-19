@@ -17,6 +17,8 @@ A React storefront and Flask catalogue for a Nairobi florist. Customers browse b
 
 In development, client-side demo admin mode is enabled unless `VITE_DEMO_AUTH=false`. It accepts a valid email address and a non-empty password without verifying credentials, shows a preview-only catalogue, and cannot be used in production. Set `VITE_DEMO_AUTH=false` for any real backend-authenticated run.
 
+For environment setup, startup order, CORS, uploads, admin credentials and troubleshooting, see [docs/CONNECTING.md](docs/CONNECTING.md).
+
 ## Tech Stack
 
 | Layer | Technology | Source |
@@ -40,7 +42,8 @@ Orchid-Event-Decorators-Florists/
 │   ├── API.md
 │   ├── DATABASE.md
 │   ├── DEPLOYMENT.md
-│   └── FRONTEND_AUDIT.md
+│   ├── FRONTEND_AUDIT.md
+│   └── CONNECTING.md
 ├── frontend/
 │   ├── public/images/
 │   │   ├── bouquets/
