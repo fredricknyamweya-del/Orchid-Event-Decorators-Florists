@@ -148,6 +148,14 @@ async function request(path, options = {}) {
     externalSignal?.removeEventListener("abort", abortFromExternalSignal);
   }
 
+  if (!response) {
+    throw new ApiError({
+      status: 0,
+      code: "network_error",
+      message: "Cannot reach the server. Check that the backend is running and try again.",
+    });
+  }
+
   if (response.status === 204) return null;
 
   let responseText = "";
