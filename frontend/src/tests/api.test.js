@@ -129,7 +129,7 @@ describe("api", () => {
       ["http://localhost:8000/api/reviews/admin", "GET"],
       ["http://localhost:8000/api/reviews/8", "PATCH"],
     ]);
-    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBeNull();
+    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
     expect(fetchMock.mock.calls[2][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
     expect(fetchMock.mock.calls[3][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(review);

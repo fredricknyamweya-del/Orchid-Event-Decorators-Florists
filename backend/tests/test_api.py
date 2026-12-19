@@ -63,6 +63,7 @@ def assert_error(response, status, code):
     ],
 )
 def test_required_config_fails_fast(monkeypatch, setting, value, message):
+    monkeypatch.setattr(config, "ENVIRONMENT", "production")
     monkeypatch.setattr(config, setting, value)
     with pytest.raises(RuntimeError, match=message):
         create_app()
