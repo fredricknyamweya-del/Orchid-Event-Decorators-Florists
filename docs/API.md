@@ -292,6 +292,52 @@ Request:
 }
 ```
 
+## Inquiries
+
+### `POST /api/inquiries`
+
+Stores the customer and event inquiry before the frontend opens WhatsApp. Phone numbers must be Kenyan mobile numbers and are normalized to `254…` format.
+
+Authentication: not required.
+
+### `GET /api/inquiries/admin`
+
+Returns saved inquiries with customer contact details and current status.
+
+Authentication: required.
+
+### `PATCH /api/inquiries/{inquiry_id}`
+
+Updates status to `new`, `contacted`, or `closed`.
+
+Authentication: required.
+
+## Orders
+
+### `GET /api/orders/delivery-areas`
+
+Returns active delivery areas and configured fees.
+
+Authentication: not required.
+
+### `POST /api/orders`
+
+Stores an order request before WhatsApp confirmation. The server checks current product availability and calculates the subtotal from database prices; client-supplied prices are ignored.
+
+Authentication: not required.
+
+### `GET /api/orders/admin`
+
+Returns saved order requests with customer contacts and item-price snapshots.
+
+Authentication: required.
+
+### `PATCH /api/orders/{order_id}`
+
+Updates status to `new`, `confirmed`, `delivered`, or `cancelled`.
+
+Authentication: required.
+
 ## Uploaded Files
 
 ### `GET /uploads/<filename>`

@@ -152,10 +152,14 @@ flask --app app.main run --debug --port 8000
 
 Visit `/admin` on the frontend to sign in. The admin can add products, change
 prices and descriptions, upload product images, and remove catalogue listings.
-Changes are saved in the backend database and appear in the storefront. Uploaded
-images are stored under `backend/uploads`; use persistent storage for this
-directory when deploying. The admin token is short-lived and kept for the
-current browser session only.
+Changes are saved in the backend database and appear in the storefront. Customer
+inquiries and order requests are stored before WhatsApp follow-up; reviews stay
+private until approved. Uploaded images are stored under `backend/uploads`; use
+persistent storage for this directory when deploying. The admin token is
+short-lived and kept for the current browser session only.
+
+Create a local database backup from `backend/` with `python scripts/backup_database.py`.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for scheduled production backups and restore steps.
 
 The API runs at http://localhost:8000.
 

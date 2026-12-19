@@ -83,6 +83,8 @@ Add these environment variables in the Render Web Service:
 | `ADMIN_PASSWORD_HASH` | Yes | Output of the bcrypt command above |
 | `FRONTEND_ORIGIN` | Yes | `https://<service>.onrender.com` |
 | `UPLOAD_DIR` | Recommended | `/var/data/uploads` when a disk is attached |
+| `BACKUP_DIR` | Recommended | `/var/data/backups` when a disk is attached |
+| `BACKUP_RETENTION_DAYS` | No | `30` |
 
 `SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH` are required at startup. `SECRET_KEY` must contain at least 32 characters. `DATABASE_URL` defaults to `sqlite:///./orchid.db`, `FRONTEND_ORIGIN` defaults to `http://localhost:5173`, and `UPLOAD_DIR` defaults to `uploads`. For production, configure a persistent database and upload directory explicitly.
 
@@ -142,7 +144,27 @@ Render's filesystem is ephemeral. Uploaded images can disappear during redeploym
 
 Without a disk, use a managed object-storage provider and update the image upload implementation. Do not use the default `uploads` directory as durable storage in production.
 
-## 7. Verify the Deployment
+## 7. Back Up and Restore the Database
+
+The backup utility writes a permission-restricted, timestamped backup and prunes files older than `BACKUP_RETENTION_DAYS`. SQLite uses the online backup API; PostgreSQL uses `pg_dump` in custom format. Install the PostgreSQL client tools where the backup command runs.
+
+Run a backup manually from `backend/`:
+
+```bash
+python scripts/backup_database.py
+```
+
+Schedule that command daily on a trusted host with database access. Set `BACKUP_DIR` to a mounted persistent disk or copy completed backups to encrypted object storage; a file on the application’s ephemeral filesystem is not a backup. Keep the backup job’s database credentials in the host’s secret manager/environment, not in the repository.
+
+Restore requires an explicit confirmation and automatically creates a pre-restore backup first. Stop the application before restoring a SQLite database:
+
+```bash
+python scripts/restore_database.py /path/to/orchid-backup.dump --confirm-restore
+```
+
+For SQLite, pass the `.sqlite3` backup instead of `.dump`. For PostgreSQL, install `pg_restore`. Verify the restored service and recent records before reopening traffic.
+
+## 8. Verify the Deployment
 
 Open these URLs, replacing the service name:
 
@@ -159,6 +181,8 @@ Expected results:
 - `/api/products` returns a JSON array.
 - `/admin` and `/admin/login` return the React application.
 - Product API operations require the correct admin bearer token.
+- Inquiries and orders appear in **Admin > Requests** after submission.
+- Pending reviews remain private until approved in **Admin > Reviews**.
 - Uploaded images load from `/uploads/<filename>`.
 
 The Flask SPA fallback is enabled only when `frontend/dist/index.html` exists at app startup. It serves the React index for `/admin` and `/admin/login`; `/api/*`, `/uploads/*`, and `/health` remain reserved for Flask.

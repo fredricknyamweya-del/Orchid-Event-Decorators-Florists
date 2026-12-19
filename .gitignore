@@ -63,6 +63,7 @@ pgdata/
 
 # ---------- Uploads and temporary files ----------
 backend/uploads/
+backend/backups/
 tmp/
 temp/
 *.tmp
