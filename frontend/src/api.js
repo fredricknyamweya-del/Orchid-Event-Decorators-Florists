@@ -314,6 +314,22 @@ export const api = {
       body: JSON.stringify({ status }),
     }),
 
+  /** @param {Object<string, any>} inquiry */
+  submitInquiry: (inquiry) =>
+    request("/api/inquiries", { method: "POST", body: JSON.stringify(inquiry) }),
+
+  /** @returns {Promise<Array<any>>} */
+  adminInquiries: (options) =>
+    request("/api/inquiries/admin", { ...options, method: "GET", admin: true }),
+
+  /** @param {number} id @param {string} status */
+  updateInquiryStatus: (id, status) =>
+    request(`/api/inquiries/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      admin: true,
+      body: JSON.stringify({ status }),
+    }),
+
   /** @param {File} file @returns {Promise<{image: string}>} */
   uploadProductImage: (file) => {
     const body = new FormData();

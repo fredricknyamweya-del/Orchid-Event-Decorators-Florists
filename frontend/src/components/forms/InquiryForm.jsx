@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { api } from "../../api.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
 import { createWhatsAppMessage } from "../../data/business.js";
 
@@ -116,6 +117,7 @@ function InquiryForm() {
   const [success, setSuccess] = useState(false);
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [whatsappError, setWhatsappError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -126,7 +128,7 @@ function InquiryForm() {
     setWhatsappError("");
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const validationErrors = validateForm(form);
     setErrors(validationErrors);
@@ -136,12 +138,35 @@ function InquiryForm() {
 
     if (Object.keys(validationErrors).length > 0) return;
 
-    // TODO: Replace the WhatsApp handoff with a backend inquiry API when one is available.
+    setIsSubmitting(true);
     try {
-      setWhatsappUrl(buildWhatsAppUrl(buildInquiryMessage(form)));
+      const nextWhatsappUrl = buildWhatsAppUrl(buildInquiryMessage(form));
+      await api.submitInquiry({
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim() || null,
+        occasion: form.occasion,
+        event_date: form.dateNeeded,
+        venue: form.venue.trim(),
+        preferences: [
+          form.budget ? `Budget: ${form.budget}` : "",
+          form.colours.trim() ? `Colours: ${form.colours.trim()}` : "",
+        ].filter(Boolean).join("\n"),
+        details: form.details.trim(),
+      });
+      setWhatsappUrl(nextWhatsappUrl);
       setSuccess(true);
     } catch (error) {
       setWhatsappError(error.message);
+      setErrors((current) => ({
+        ...current,
+        ...(error.fieldErrors || []).reduce((result, fieldError) => ({
+          ...result,
+          [fieldError.field]: fieldError.message,
+        }), {}),
+      }));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -158,7 +183,7 @@ function InquiryForm() {
         <div aria-live="polite" className="inquiry-success" role="status">
           <p className="eyebrow">Inquiry prepared</p>
           <h3>Thank you, {form.name.trim()}.</h3>
-          <p>Your inquiry is ready. Open WhatsApp when you are ready to send it.</p>
+          <p>Your inquiry is saved. Open WhatsApp to continue the conversation.</p>
           {whatsappUrl && (
             <a
               className="button button-whatsapp mt-5"
@@ -274,8 +299,8 @@ function InquiryForm() {
             {renderError("details")}
           </div>
 
-          <button className="button button-light mt-6 w-full sm:w-auto" type="submit">
-            Send Inquiry via WhatsApp
+          <button className="button button-light mt-6 w-full sm:w-auto" disabled={isSubmitting} type="submit">
+            {isSubmitting ? "Saving inquiry..." : "Send Inquiry via WhatsApp"}
           </button>
           {whatsappError && (
             <p aria-live="assertive" className="form-submit-error" role="alert">
