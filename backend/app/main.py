@@ -228,18 +228,17 @@ def create_app() -> Flask:
             path == "/api/auth"
             or path.startswith("/api/auth/")
             or path == "/api/reviews/admin"
-            or path.startswith("/api/reviews/") and request.method == "PATCH"
-            or path.startswith("/api/products") and request.method in {
-            "POST",
-            "PUT",
-            "DELETE",
-            }
+            or (path.startswith("/api/reviews/") and request.method == "PATCH")
+            or (
+                path.startswith("/api/products")
+                and request.method in {"POST", "PUT", "DELETE"}
+            )
         ):
             response.headers["Cache-Control"] = "no-store"
         elif path == "/api/products" and request.method == "GET":
             response.headers["Cache-Control"] = "public, max-age=60"
         elif path == "/api/reviews" and request.method == "GET":
-            response.headers["Cache-Control"] = "public, max-age=60"
+            response.headers["Cache-Control"] = "no-store"
 
         content_type = response.mimetype or ""
         is_compressible = any(

@@ -25,7 +25,12 @@ function AdminLayout({ children, onSignOut }) {
     return () => controller.abort();
   }, [navigate, onSignOut]);
 
-  function signOut() {
+  async function signOut() {
+    try {
+      await api.logout();
+    } catch {
+      // Local sign-out still completes if the server is unreachable.
+    }
     window.sessionStorage.removeItem(TOKEN_KEY);
     onSignOut();
     navigate("/admin/login", { replace: true });

@@ -126,6 +126,7 @@ async function request(path, options = {}) {
         response = await fetch(url, {
           ...fetchOptions,
           headers,
+          credentials: "include",
           signal: controller.signal,
         });
         break;
@@ -209,6 +210,8 @@ async function request(path, options = {}) {
 
 export const api = {
   /** @param {string} email @param {string} password @returns {Promise<{access_token: string, token_type?: string}>} */
+  logout: () => request("/api/auth/logout", { method: "POST" }),
+
   login: async (email, password) => {
     if (DEMO_AUTH_ENABLED) {
       const normalizedEmail = email.trim().toLowerCase();

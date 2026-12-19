@@ -1,11 +1,11 @@
 import hmac
 
 import bcrypt
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, make_response, request
 
-from app.core.config import ADMIN_EMAIL, ADMIN_PASSWORD_HASH
+from app.core.config import ADMIN_EMAIL, ADMIN_PASSWORD_HASH, ENVIRONMENT
 from app.core.rate_limit import login_rate_limit
-from app.core.security import create_access_token, require_admin
+from app.core.security import ADMIN_SESSION_COOKIE, create_access_token, require_admin
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -37,7 +37,33 @@ def login():
         return jsonify(detail="The email or password is incorrect."), 401
 
     token = create_access_token(ADMIN_EMAIL)
-    return jsonify(access_token=token, token_type="bearer")
+    response = make_response(jsonify(access_token=token, token_type="bearer"))
+    response.set_cookie(
+        ADMIN_SESSION_COOKIE,
+        token,
+        httponly=True,
+        secure=ENVIRONMENT == "production",
+        samesite="none" if ENVIRONMENT == "production" else "lax",
+        max_age=8 * 60 * 60,
+        path="/",
+    )
+    return response
+
+
+@auth_bp.post("/logout")
+def logout():
+    response = make_response(jsonify(ok=True))
+    response.set_cookie(
+        ADMIN_SESSION_COOKIE,
+        "",
+        httponly=True,
+        secure=ENVIRONMENT == "production",
+        samesite="none" if ENVIRONMENT == "production" else "lax",
+        max_age=0,
+        expires=0,
+        path="/",
+    )
+    return response
 
 
 @auth_bp.get("/me")

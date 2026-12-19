@@ -35,18 +35,19 @@ function ReviewForm({ onClose }) {
 
     setIsSubmitting(true);
     try {
-      await api.submitReview({
-        name: name.trim(),
-        rating,
-        comment: review.trim(),
-      });
       const message = [
         createWhatsAppMessage("I've submitted a review for the website."),
         `Name: ${name.trim()}`,
         `Rating: ${rating}/5`,
         `Review: ${review.trim()}`,
       ].join("\n");
-      setWhatsappUrl(buildWhatsAppUrl(message));
+      const nextWhatsappUrl = buildWhatsAppUrl(message);
+      await api.submitReview({
+        name: name.trim(),
+        rating,
+        comment: review.trim(),
+      });
+      setWhatsappUrl(nextWhatsappUrl);
     } catch (error) {
       setSubmitError(error.message);
     } finally {

@@ -239,6 +239,15 @@ Response: `201 Created`
 
 Use this response path as the product `image` field.
 
+Errors:
+
+| Status | Meaning |
+| --- | --- |
+| `401` | Missing or invalid bearer token |
+| `413` | File exceeds 5 MiB or request exceeds the upload limit |
+| `415` | Content is not a valid JPEG, PNG, WebP, or GIF |
+| `422` | `image` multipart field is missing |
+
 ## Reviews
 
 ### `POST /api/reviews`
@@ -282,15 +291,6 @@ Request:
   "status": "approved"
 }
 ```
-
-Errors:
-
-| Status | Meaning |
-| --- | --- |
-| `401` | Missing or invalid bearer token |
-| `413` | File exceeds 5 MiB or request exceeds the upload limit |
-| `415` | Content is not a valid JPEG, PNG, WebP, or GIF |
-| `422` | `image` multipart field is missing |
 
 ## Uploaded Files
 

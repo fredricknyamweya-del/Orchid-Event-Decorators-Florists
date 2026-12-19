@@ -35,12 +35,18 @@ def decode_access_token(token: str) -> dict:
 	)
 
 
+ADMIN_SESSION_COOKIE = "orchid_admin_session"
+
+
 def require_admin(view: F) -> F:
 	@wraps(view)
 	def wrapped(*args, **kwargs):
 		authorization = request.headers.get("Authorization", "")
-		scheme, separator, token = authorization.partition(" ")
-		if not separator or scheme.lower() != "bearer" or not token or " " in token:
+		scheme, separator, bearer_token = authorization.partition(" ")
+		token = bearer_token if separator and scheme.lower() == "bearer" and bearer_token and " " not in bearer_token else None
+		if token is None:
+			token = request.cookies.get(ADMIN_SESSION_COOKIE)
+		if not token:
 			return jsonify(detail="Sign in required."), 401
 
 		try:
