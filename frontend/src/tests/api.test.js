@@ -136,6 +136,43 @@ describe("api", () => {
     expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ status: "approved" });
   });
 
+  it("persists customer inquiries and orders and exposes protected admin updates", async () => {
+    const { api } = await loadApi();
+    window.sessionStorage.setItem(TOKEN_KEY, "admin-jwt");
+    const inquiry = { name: "Amina", phone: "0712345678", occasion: "Wedding" };
+    const order = { name: "Amina", phone: "0712345678", delivery_area: "Westlands", items: [] };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(201, { id: 3, status: "new" }))
+      .mockResolvedValueOnce(response(200, [{ name: "Westlands", fee_kes: 800 }]))
+      .mockResolvedValueOnce(response(201, { id: 4, public_ref: "OR-2026-000004" }))
+      .mockResolvedValueOnce(response(200, [{ id: 3, status: "new" }]))
+      .mockResolvedValueOnce(response(200, [{ id: 4, status: "new" }]))
+      .mockResolvedValueOnce(response(200, { id: 3, status: "contacted" }))
+      .mockResolvedValueOnce(response(200, { id: 4, status: "confirmed" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.submitInquiry(inquiry);
+    await api.deliveryAreas();
+    await api.submitOrder(order);
+    await api.adminInquiries();
+    await api.adminOrders();
+    await api.updateInquiryStatus(3, "contacted");
+    await api.updateOrderStatus(4, "confirmed");
+
+    expect(fetchMock.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+      ["http://localhost:8000/api/inquiries", "POST"],
+      ["http://localhost:8000/api/orders/delivery-areas", "GET"],
+      ["http://localhost:8000/api/orders", "POST"],
+      ["http://localhost:8000/api/inquiries/admin", "GET"],
+      ["http://localhost:8000/api/orders/admin", "GET"],
+      ["http://localhost:8000/api/inquiries/3", "PATCH"],
+      ["http://localhost:8000/api/orders/4", "PATCH"],
+    ]);
+    for (const index of [3, 4, 5, 6]) {
+      expect(fetchMock.mock.calls[index][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
+    }
+  });
+
   it("does not send demo tokens and resolves demo identity only in development", async () => {
     const { api } = await loadApi({ demoAuth: "true", dev: true });
     const fetchMock = vi.fn();

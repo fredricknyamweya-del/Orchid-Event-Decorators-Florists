@@ -8,6 +8,7 @@ from pathlib import Path
 
 import jwt
 import pytest
+from sqlalchemy import select
 
 from app.core import config
 from app.core.database import SessionLocal
@@ -169,7 +170,7 @@ def test_order_is_saved_with_server_calculated_prices(client, admin_headers):
     assert created_product.status_code == 201
     with SessionLocal() as db:
         delivery_area = db.scalar(
-            __import__("sqlalchemy").select(DeliveryArea).where(DeliveryArea.name == "Westlands")
+            select(DeliveryArea).where(DeliveryArea.name == "Westlands")
         )
         if delivery_area is None:
             delivery_area = DeliveryArea(name="Westlands", fee_kes=800, is_active=True)

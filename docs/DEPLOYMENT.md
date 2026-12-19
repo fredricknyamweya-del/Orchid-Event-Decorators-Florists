@@ -156,13 +156,22 @@ python scripts/backup_database.py
 
 Schedule that command daily on a trusted host with database access. Set `BACKUP_DIR` to a mounted persistent disk or copy completed backups to encrypted object storage; a file on the application’s ephemeral filesystem is not a backup. Keep the backup job’s database credentials in the host’s secret manager/environment, not in the repository.
 
+This repository includes a daily GitHub Actions workflow at `02:17 UTC`. Configure these repository secrets: `BACKUP_DATABASE_URL` (prefer a read-only PostgreSQL account), `BACKUP_AWS_ACCESS_KEY_ID`, and `BACKUP_AWS_SECRET_ACCESS_KEY`. Configure these repository variables: `BACKUP_AGE_RECIPIENT` (the public `age` recipient), `BACKUP_AWS_REGION`, and `BACKUP_S3_BUCKET`. Apply an S3 lifecycle rule to expire the `orchid/` prefix after the desired retention period; enable bucket versioning and restrict access to the backup role. The workflow encrypts each dump with `age` before upload.
+
 Restore requires an explicit confirmation and automatically creates a pre-restore backup first. Stop the application before restoring a SQLite database:
 
 ```bash
 python scripts/restore_database.py /path/to/orchid-backup.dump --confirm-restore
 ```
 
-For SQLite, pass the `.sqlite3` backup instead of `.dump`. For PostgreSQL, install `pg_restore`. Verify the restored service and recent records before reopening traffic.
+For SQLite, pass the `.sqlite3` backup instead of `.dump`. For a GitHub Actions backup, decrypt it first using the matching private age key stored outside the repository:
+
+```bash
+age --decrypt --identity /secure/path/backup-age.key --output /tmp/orchid.dump /path/to/orchid.dump.age
+python scripts/restore_database.py /tmp/orchid.dump --confirm-restore
+```
+
+For SQLite, restore a decrypted `.sqlite3` file. For PostgreSQL, install `pg_restore`. Verify the restored service and recent records before reopening traffic.
 
 ## 8. Verify the Deployment
 

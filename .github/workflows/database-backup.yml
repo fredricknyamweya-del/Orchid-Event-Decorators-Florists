@@ -1,0 +1,59 @@
+name: Database backup
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backup dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes age postgresql-client
+          python -m pip install --upgrade sqlalchemy python-dotenv 'psycopg[binary]'
+
+      - name: Create database backup
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_DIR: ${{ runner.temp }}/database-backups
+          BACKUP_RETENTION_DAYS: "1"
+        run: python scripts/backup_database.py
+
+      - name: Encrypt backup
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/database-backups
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          test -n "$BACKUP_AGE_RECIPIENT"
+          for backup in "$BACKUP_DIR"/*; do
+            age --recipient "$BACKUP_AGE_RECIPIENT" --output "$backup.age" "$backup"
+            rm "$backup"
+          done
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.BACKUP_AWS_REGION }}
+
+      - name: Upload encrypted backup
+        env:
+          BACKUP_DIR: ${{ runner.temp }}/database-backups
+          BACKUP_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+        run: |
+          test -n "$BACKUP_BUCKET"
+          aws s3 cp "$BACKUP_DIR" "s3://$BACKUP_BUCKET/orchid/" \
+            --recursive --exclude '*' --include '*.age' --sse AES256

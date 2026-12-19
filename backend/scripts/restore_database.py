@@ -23,13 +23,14 @@ def restore_database(source_path: Path) -> None:
     expected_suffix = ".sqlite3" if url.get_backend_name() == "sqlite" else ".dump"
     if source_path.suffix != expected_suffix:
         raise ValueError(f"This database requires a {expected_suffix} backup file.")
-    backup_database()
     if url.get_backend_name() == "sqlite":
         if not url.database or url.database == ":memory:":
             raise ValueError("Cannot restore a file backup into an in-memory SQLite database.")
         target_path = Path(url.database)
         if not target_path.is_absolute():
             target_path = Path.cwd() / target_path
+        if target_path.is_file():
+            backup_database()
         target_path.parent.mkdir(parents=True, exist_ok=True)
         source = sqlite3.connect(f"file:{source_path}?mode=ro", uri=True)
         target = sqlite3.connect(f"{target_path}.restore-partial")
@@ -45,6 +46,7 @@ def restore_database(source_path: Path) -> None:
         Path(f"{target_path}-wal").unlink(missing_ok=True)
         Path(f"{target_path}-shm").unlink(missing_ok=True)
     elif url.get_backend_name() == "postgresql":
+        backup_database()
         if shutil.which("pg_restore") is None:
             raise RuntimeError("pg_restore is required to restore PostgreSQL.")
         database_url = url.set(drivername="postgresql", password=None).render_as_string(
