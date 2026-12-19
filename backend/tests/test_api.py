@@ -10,8 +10,10 @@ import jwt
 import pytest
 
 from app.core import config
+from app.core.database import SessionLocal
 from app.core.config import ADMIN_EMAIL, SECRET_KEY
 from app.main import create_app
+from app.models.business import DeliveryArea
 from app.routers.products import detect_image_extension
 
 
@@ -123,6 +125,84 @@ def test_review_submission_validates_fields(client):
         json={"name": "A", "rating": 6, "comment": "short"},
     )
     assert_error(response, 422, "validation_error")
+
+
+def test_inquiry_is_saved_for_admin_follow_up(client, admin_headers):
+    response = client.post(
+        "/api/inquiries",
+        json={
+            "name": "Persistence Customer",
+            "phone": "0712345689",
+            "email": "customer@example.test",
+            "occasion": "Wedding",
+            "event_date": "2027-06-20",
+            "venue": "Karen",
+            "preferences": "Colours: ivory and blush",
+            "details": "We need flowers and table decor for 80 guests.",
+        },
+    )
+    assert response.status_code == 201
+    inquiry_id = response.get_json()["id"]
+
+    listing = client.get("/api/inquiries/admin", headers=admin_headers)
+    inquiry = next(item for item in listing.get_json() if item["id"] == inquiry_id)
+    assert inquiry["phone"] == "254712345689"
+    assert inquiry["occasion"] == "Wedding"
+    assert inquiry["status"] == "new"
+
+    updated = client.patch(
+        f"/api/inquiries/{inquiry_id}",
+        json={"status": "contacted"},
+        headers=admin_headers,
+    )
+    assert updated.status_code == 200
+    assert updated.get_json()["status"] == "contacted"
+
+
+def test_order_is_saved_with_server_calculated_prices(client, admin_headers):
+    product_id = "persistent-order-product"
+    created_product = client.post(
+        "/api/products",
+        json=product(id=product_id, name="Persistent Order Product", price=4500),
+        headers=admin_headers,
+    )
+    assert created_product.status_code == 201
+    with SessionLocal() as db:
+        delivery_area = db.scalar(
+            __import__("sqlalchemy").select(DeliveryArea).where(DeliveryArea.name == "Westlands")
+        )
+        if delivery_area is None:
+            delivery_area = DeliveryArea(name="Westlands", fee_kes=800, is_active=True)
+            db.add(delivery_area)
+            db.commit()
+
+    response = client.post(
+        "/api/orders",
+        json={
+            "name": "Order Customer",
+            "phone": "0712345690",
+            "delivery_area": "Westlands",
+            "card_message": "Happy birthday",
+            "items": [{"id": product_id, "quantity": 2, "price": 1}],
+        },
+    )
+    assert response.status_code == 201
+    order = response.get_json()
+    assert order["status"] == "new"
+    assert order["subtotal"] == 9000
+    assert order["public_ref"].startswith("OR-")
+
+    listing = client.get("/api/orders/admin", headers=admin_headers)
+    saved_order = next(item for item in listing.get_json() if item["id"] == order["id"])
+    assert saved_order["items"] == [{"name": "Persistent Order Product", "price": 4500, "quantity": 2}]
+
+    updated = client.patch(
+        f"/api/orders/{order['id']}",
+        json={"status": "confirmed"},
+        headers=admin_headers,
+    )
+    assert updated.status_code == 200
+    assert updated.get_json()["status"] == "confirmed"
 
 
 def test_seo_unknown_and_admin_routes(client):

@@ -44,6 +44,7 @@ function AdminLayout({ children, onSignOut }) {
         <nav aria-label="Admin navigation" className="admin-nav">
           <Link aria-current={pathname === "/admin" ? "page" : undefined} className="admin-nav-link" to="/admin"><span aria-hidden="true" className="admin-nav-icon">▦</span> Catalogue</Link>
           <Link aria-current={pathname.startsWith("/admin/reviews") ? "page" : undefined} className="admin-nav-link" to="/admin/reviews"><span aria-hidden="true" className="admin-nav-icon">★</span> Reviews</Link>
+          <Link aria-current={pathname.startsWith("/admin/requests") ? "page" : undefined} className="admin-nav-link" to="/admin/requests"><span aria-hidden="true" className="admin-nav-icon">≡</span> Requests</Link>
         </nav>
         <div className="admin-sidebar-bottom">
           <div className="admin-sidebar-note"><span className="admin-status-dot" /><span>Catalogue manager<small>Your changes save to the live shop</small></span></div>
@@ -52,7 +53,7 @@ function AdminLayout({ children, onSignOut }) {
       </aside>
       <main className="admin-main">
         <header className="admin-topbar">
-          <div><span className="admin-topbar-caption">ORCHID STUDIO</span><span className="admin-topbar-divider">/</span><span>{pathname.startsWith("/admin/reviews") ? "Reviews" : "Catalogue"}</span></div>
+          <div><span className="admin-topbar-caption">ORCHID STUDIO</span><span className="admin-topbar-divider">/</span><span>{pathname.startsWith("/admin/reviews") ? "Reviews" : pathname.startsWith("/admin/requests") ? "Requests" : "Catalogue"}</span></div>
           <div className="admin-user"><span className="admin-user-avatar">{adminEmail ? adminEmail[0].toUpperCase() : "A"}</span><span>{adminEmail || "Admin account"}</span></div>
         </header>
         {children}

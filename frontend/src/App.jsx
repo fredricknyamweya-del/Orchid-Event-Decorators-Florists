@@ -32,6 +32,7 @@ const AdminLogin = lazy(() => import("./pages/admin/AdminLogin.jsx"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
 const ProductsPage = lazy(() => import("./pages/admin/ProductsPage.jsx"));
 const ReviewsModeration = lazy(() => import("./pages/admin/ReviewsModeration.jsx"));
+const RequestsPage = lazy(() => import("./pages/admin/RequestsPage.jsx"));
 
 function RouteHashScroller() {
   const { pathname, hash } = useLocation();
@@ -124,7 +125,9 @@ function AdminArea({ requireLogin = false }) {
         <AdminLayout onSignOut={handleSignOut}>
           {pathname.startsWith("/admin/reviews")
             ? <ReviewsModeration />
-            : <ProductsPage />}
+            : pathname.startsWith("/admin/requests")
+              ? <RequestsPage />
+              : <ProductsPage />}
         </AdminLayout>
       )}
     </>

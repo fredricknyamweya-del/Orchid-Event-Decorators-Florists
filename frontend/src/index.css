@@ -1187,6 +1187,17 @@ a {
   min-width: 58rem;
 }
 
+.admin-request-table {
+  min-width: 64rem;
+}
+
+.admin-request-copy {
+  max-width: 25rem;
+  color: #756567 !important;
+  line-height: 1.55;
+  white-space: normal;
+}
+
 .admin-review-date {
   display: block;
   margin-top: 0.3rem;
@@ -1578,8 +1589,8 @@ a {
   }
 
   .admin-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
   }
 
   .admin-nav-link[aria-current="page"] {

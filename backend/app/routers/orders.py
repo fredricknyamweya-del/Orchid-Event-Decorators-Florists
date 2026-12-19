@@ -12,6 +12,20 @@ from app.utils.phone import normalize_kenyan_phone
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
 
 
+@orders_bp.get("/delivery-areas")
+def list_delivery_areas():
+	with SessionLocal() as db:
+		areas = db.scalars(
+			select(DeliveryArea)
+			.where(DeliveryArea.is_active.is_(True))
+			.order_by(DeliveryArea.sort_order, DeliveryArea.name)
+		).all()
+		return jsonify([
+			{"name": area.name, "fee_kes": area.fee_kes}
+			for area in areas
+		])
+
+
 def validate_order(body):
 	if not isinstance(body, dict):
 		return None, [{"field": "body", "message": "A JSON object is required."}]

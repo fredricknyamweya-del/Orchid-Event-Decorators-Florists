@@ -28,7 +28,16 @@ def seed():
                 if db.query(OpeningHour).filter_by(weekday=weekday, business_profile_id=1).first() is None:
                     db.add(OpeningHour(business_profile_id=1, weekday=weekday, opens_at=None, closes_at=None, is_closed=weekday == 6))
 
-            for name, fee, sort_order in (("Nairobi CBD", 500, 1), ("Westlands", 800, 2), ("Karen", 1200, 3)):
+            for name, fee, sort_order in (
+                ("Nairobi CBD", 500, 1),
+                ("Westlands", 800, 2),
+                ("Kilimani", None, 3),
+                ("Lavington", None, 4),
+                ("Kileleshwa", None, 5),
+                ("Karen", 1200, 6),
+                ("Runda", None, 7),
+                ("Other Nairobi area", None, 8),
+            ):
                 if db.query(DeliveryArea).filter(DeliveryArea.name == name).first() is None:
                     db.add(DeliveryArea(name=name, fee_kes=fee, is_active=True, sort_order=sort_order))
 

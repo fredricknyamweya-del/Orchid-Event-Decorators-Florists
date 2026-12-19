@@ -132,7 +132,7 @@ async function request(path, options = {}) {
         break;
       } catch (error) {
         if (controller.signal.aborted || error?.name === "AbortError") throw error;
-        if (attempt === 0) await delay(250);
+        if (attempt < attempts - 1) await delay(250);
         else throw error;
       }
     }
@@ -325,6 +325,26 @@ export const api = {
   /** @param {number} id @param {string} status */
   updateInquiryStatus: (id, status) =>
     request(`/api/inquiries/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      admin: true,
+      body: JSON.stringify({ status }),
+    }),
+
+  /** @returns {Promise<Array<{name: string, fee_kes: number|null}>>} */
+  deliveryAreas: (options) =>
+    request("/api/orders/delivery-areas", { ...options, method: "GET" }),
+
+  /** @param {Object<string, any>} order */
+  submitOrder: (order) =>
+    request("/api/orders", { method: "POST", body: JSON.stringify(order) }),
+
+  /** @returns {Promise<Array<any>>} */
+  adminOrders: (options) =>
+    request("/api/orders/admin", { ...options, method: "GET", admin: true }),
+
+  /** @param {number} id @param {string} status */
+  updateOrderStatus: (id, status) =>
+    request(`/api/orders/${encodeURIComponent(id)}`, {
       method: "PATCH",
       admin: true,
       body: JSON.stringify({ status }),

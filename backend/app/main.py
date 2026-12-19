@@ -34,6 +34,7 @@ from app.models.catalogue import Product, PackageItem, ProductImage
 from app.models.media import MediaAsset
 from app.routers.auth import auth_bp
 from app.routers.inquiries import inquiries_bp
+from app.routers.orders import orders_bp
 from app.routers.products import products_bp
 from app.routers.reviews import reviews_bp
 
@@ -228,7 +229,11 @@ def create_app() -> Flask:
         if (
             path == "/api/auth"
             or path.startswith("/api/auth/")
+            or path == "/api/inquiries/admin"
+            or path == "/api/orders/admin"
             or path == "/api/reviews/admin"
+            or (path.startswith("/api/inquiries") and request.method in {"POST", "PATCH"})
+            or (path.startswith("/api/orders") and request.method in {"POST", "PATCH"})
             or (path.startswith("/api/reviews/") and request.method == "PATCH")
             or (
                 path.startswith("/api/products")
@@ -618,6 +623,7 @@ def create_app() -> Flask:
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(inquiries_bp)
+    app.register_blueprint(orders_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(reviews_bp)
 

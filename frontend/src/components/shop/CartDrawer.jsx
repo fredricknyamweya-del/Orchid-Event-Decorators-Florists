@@ -5,6 +5,7 @@ import { useScrollLock } from "../../hooks/useScrollLock.js";
 import { formatCurrency } from "../../utils/currency.js";
 import { getSameDayCutoffMessage } from "../../utils/delivery.js";
 import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { api } from "../../api.js";
 import { business, createWhatsAppMessage } from "../../data/business.js";
 import CartItem from "./CartItem.jsx";
 import DeliverySelect from "./DeliverySelect.jsx";
@@ -26,6 +27,7 @@ function CartDrawer() {
   const {
     items,
     subtotal,
+    clearCart,
     cartNotice,
     clearCartNotice,
     isCartOpen,
@@ -35,6 +37,12 @@ function CartDrawer() {
   } = useCart();
   const [deliveryArea, setDeliveryArea] = useState("");
   const [cardMessage, setCardMessage] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [orderWhatsappUrl, setOrderWhatsappUrl] = useState("");
+  const [orderReference, setOrderReference] = useState("");
+  const [orderError, setOrderError] = useState("");
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const drawerRef = useRef(null);
 
   useScrollLock(isCartOpen);
@@ -55,23 +63,52 @@ function CartDrawer() {
     if (!isCartOpen) {
       setDeliveryArea("");
       setCardMessage("");
+      setCustomerName("");
+      setCustomerPhone("");
+      setOrderWhatsappUrl("");
+      setOrderReference("");
+      setOrderError("");
     }
   }, [isCartOpen]);
 
-  const orderMessage = [
-    createWhatsAppMessage("I'd like to place an order:"),
-    ...items.map(
-      (item) =>
-        `• ${item.name} x ${item.quantity} — ${formatCurrency(Number(item.price) * item.quantity)}`,
-    ),
-    `Subtotal: ${formatCurrency(subtotal)}`,
-    `Delivery area: ${deliveryArea || "Not selected"}`,
-    `Card message: ${cardMessage.trim() || "None"}`,
-  ].join("\n");
-  const checkoutHref =
-    items.length > 0 && business.whatsappNumber
-      ? buildWhatsAppUrl(orderMessage)
-      : undefined;
+  async function saveOrder() {
+    if (isSubmittingOrder) return;
+    setOrderError("");
+    if (!customerName.trim() || !customerPhone.trim() || !deliveryArea) {
+      setOrderError("Enter your name and phone number, then choose a delivery area.");
+      return;
+    }
+
+    setIsSubmittingOrder(true);
+    try {
+      const savedOrder = await api.submitOrder({
+        name: customerName.trim(),
+        phone: customerPhone.trim(),
+        delivery_area: deliveryArea,
+        card_message: cardMessage.trim() || null,
+        items: items.map(({ id, quantity }) => ({ id, quantity })),
+      });
+      const savedMessage = [
+        createWhatsAppMessage(`I'd like to confirm order ${savedOrder.public_ref}:`),
+        ...items.map(
+          (item) =>
+            `• ${item.name} x ${item.quantity} — ${formatCurrency(Number(item.price) * item.quantity)}`,
+        ),
+        `Subtotal: ${formatCurrency(savedOrder.subtotal)}`,
+        `Delivery area: ${deliveryArea}`,
+        `Delivery fee: ${savedOrder.delivery_fee === null ? "To be confirmed" : formatCurrency(savedOrder.delivery_fee)}`,
+        `Customer: ${customerName.trim()}`,
+        `Phone: ${customerPhone.trim()}`,
+        `Card message: ${cardMessage.trim() || "None"}`,
+      ].join("\n");
+      setOrderReference(savedOrder.public_ref);
+      setOrderWhatsappUrl(buildWhatsAppUrl(savedMessage));
+    } catch (error) {
+      setOrderError(error.message);
+    } finally {
+      setIsSubmittingOrder(false);
+    }
+  }
 
   return (
     <div
@@ -138,6 +175,26 @@ function CartDrawer() {
                 ))}
               </div>
 
+                <div className="card-message-field">
+                  <label htmlFor="cart-customer-name">Your name</label>
+                  <input
+                    autoComplete="name"
+                    id="cart-customer-name"
+                    onChange={(event) => setCustomerName(event.target.value)}
+                    value={customerName}
+                  />
+                </div>
+                <div className="card-message-field">
+                  <label htmlFor="cart-customer-phone">Phone / WhatsApp</label>
+                  <input
+                    autoComplete="tel"
+                    id="cart-customer-phone"
+                    onChange={(event) => setCustomerPhone(event.target.value)}
+                    type="tel"
+                    value={customerPhone}
+                  />
+                </div>
+
               <DeliverySelect onChange={setDeliveryArea} value={deliveryArea} />
 
               <div className="card-message-field">
@@ -160,27 +217,35 @@ function CartDrawer() {
             </div>
 
             <footer className="cart-drawer-footer">
-              {checkoutHref ? (
-                <a
-                  className="button button-whatsapp w-full gap-2"
-                  href={checkoutHref}
-                  onClick={closeCart}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  <WhatsAppIcon />
-                  Send Order List via WhatsApp
-                </a>
+              {orderWhatsappUrl ? (
+                <div aria-live="polite" className="cart-order-saved" role="status">
+                  <p>Order {orderReference} saved. Continue on WhatsApp to confirm delivery and payment.</p>
+                  <a
+                    className="button button-whatsapp w-full gap-2"
+                    href={orderWhatsappUrl}
+                    onClick={() => {
+                      clearCart();
+                      closeCart();
+                    }}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    <WhatsAppIcon />
+                    Continue on WhatsApp
+                  </a>
+                </div>
               ) : (
                 <button
                   className="button button-whatsapp w-full gap-2"
-                  disabled
+                  disabled={isSubmittingOrder || !business.whatsappNumber}
+                  onClick={saveOrder}
                   type="button"
                 >
                   <WhatsAppIcon />
-                  Send Order List via WhatsApp
+                  {isSubmittingOrder ? "Saving order..." : "Save Order & Continue"}
                 </button>
               )}
+              {orderError && <p className="cart-config-note" role="alert">{orderError}</p>}
               {!business.whatsappNumber && (
                 <p className="cart-config-note">
                   Set VITE_WHATSAPP_NUMBER in frontend/.env to enable ordering.
