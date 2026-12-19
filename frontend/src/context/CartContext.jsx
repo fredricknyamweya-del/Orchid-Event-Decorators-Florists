@@ -6,7 +6,7 @@ import {
   useReducer,
   useState,
 } from "react";
-import { useProducts } from "./ProductsContext.jsx";
+import { useOptionalProducts } from "./ProductsContext.jsx";
 
 const STORAGE_KEY = "orchid-florist-cart";
 
@@ -111,7 +111,9 @@ export function cartReducer(state, action) {
 }
 
 export function CartProvider({ children }) {
-  const { products, hasLiveProducts } = useProducts();
+  const productContext = useOptionalProducts();
+  const products = productContext?.products || [];
+  const hasLiveProducts = productContext?.hasLiveProducts || false;
   const [state, dispatch] = useReducer(cartReducer, undefined, loadInitialState);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState("");

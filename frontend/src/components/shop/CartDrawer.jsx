@@ -109,6 +109,13 @@ function CartDrawer() {
           </button>
         </header>
 
+        {cartNotice && (
+          <p aria-live="polite" className="cart-config-note" role="status">
+            {cartNotice}{" "}
+            <button onClick={clearCartNotice} type="button">Dismiss</button>
+          </p>
+        )}
+
         {items.length === 0 ? (
           <div className="cart-empty-state">
             <p className="font-display text-3xl italic">A little room for flowers.</p>
@@ -120,12 +127,6 @@ function CartDrawer() {
         ) : (
           <>
             <div className="cart-drawer-content">
-              {cartNotice && (
-                <p aria-live="polite" className="cart-config-note" role="status">
-                  {cartNotice}{" "}
-                  <button onClick={clearCartNotice} type="button">Dismiss</button>
-                </p>
-              )}
               <div aria-label="Cart items" className="cart-items-list">
                 {items.map((item) => (
                   <CartItem

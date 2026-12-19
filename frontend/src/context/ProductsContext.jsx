@@ -121,3 +121,7 @@ export function useProducts() {
   if (!context) throw new Error("useProducts must be used within ProductsProvider.");
   return context;
 }
+
+export function useOptionalProducts() {
+  return useContext(ProductsContext);
+}
