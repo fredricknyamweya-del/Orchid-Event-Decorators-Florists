@@ -66,4 +66,31 @@ describe("cartReducer", () => {
       }),
     ).toBe(initialState);
   });
+
+  it("reconciles item details by id and removes unavailable products", () => {
+    const initialState = {
+      items: [
+        { ...roseBouquet, image: "/old.jpg", quantity: 2 },
+        { id: "removed-product", name: "Removed", price: 200, image: "/gone.jpg", quantity: 1 },
+      ],
+    };
+
+    const reconciled = cartReducer(initialState, {
+      type: "reconcile",
+      products: [{
+        id: roseBouquet.id,
+        name: "Updated Roses",
+        price: 5000,
+        image: "/uploads/new.jpg",
+      }],
+    });
+
+    expect(reconciled.items).toEqual([{
+      id: roseBouquet.id,
+      name: "Updated Roses",
+      price: 5000,
+      image: "/uploads/new.jpg",
+      quantity: 2,
+    }]);
+  });
 });

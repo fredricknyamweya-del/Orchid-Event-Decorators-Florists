@@ -1,48 +1,118 @@
 /** @vitest-environment jsdom */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "../App.jsx";
 
+const apiMocks = vi.hoisted(() => ({
+  login: vi.fn(),
+  currentAdmin: vi.fn(),
+  products: vi.fn(),
+}));
+
+vi.mock("../api.js", () => ({
+  api: apiMocks,
+  API_BASE_URL: "http://localhost:8000",
+  DEMO_AUTH_ENABLED: false,
+  DEMO_TOKEN_PREFIX: "orchid-demo:",
+  SESSION_EXPIRED_EVENT: "orchid-admin-session-expired",
+  TOKEN_KEY: "orchid-admin-token",
+}));
+
+function renderAt(path = "/admin/login") {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  apiMocks.login.mockReset();
+  apiMocks.currentAdmin.mockReset();
+  apiMocks.products.mockReset().mockResolvedValue([]);
+});
+
 afterEach(() => {
   cleanup();
-  window.sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
-describe("AdminLogin", () => {
-  it("opens the dashboard immediately after a local demo sign-in without opening WhatsApp", async () => {
-    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: () => Promise.resolve("[]"),
-      }),
-    );
-    render(
-      <MemoryRouter initialEntries={["/admin/login"]}>
-        <App />
-      </MemoryRouter>,
-    );
+describe("admin login and session", () => {
+  it("validates email and password before calling the API", async () => {
+    renderAt();
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "bad-address" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password" } });
+    fireEvent.submit(screen.getByRole("button", { name: /sign in to dashboard/i }).closest("form"));
 
-    fireEvent.change(screen.getByLabelText("Email address"), {
-      target: { value: "Studio@orchid.co.ke" },
-    });
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "temporary-demo-password" },
-    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a valid email address.");
+    expect(apiMocks.login).not.toHaveBeenCalled();
+  });
+
+  it("stores a successful token and opens the catalogue after session verification", async () => {
+    apiMocks.login.mockResolvedValue({ access_token: "backend-jwt", token_type: "bearer" });
+    apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
+    renderAt();
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: " admin@example.com " } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "valid-password" } });
     fireEvent.click(screen.getByRole("button", { name: /sign in to dashboard/i }));
 
-    await waitFor(() => {
-      expect(window.sessionStorage.getItem("orchid-admin-token")).toBe(
-        "orchid-demo:studio%40orchid.co.ke",
-      );
-      expect(
-        screen.getByRole("heading", { name: "Good things, growing." }),
-      ).toBeTruthy();
-    });
-    expect(openSpy).not.toHaveBeenCalled();
+    expect(await screen.findByRole("heading", { name: "Good things, growing." })).toBeInTheDocument();
+    await waitFor(() => expect(apiMocks.currentAdmin).toHaveBeenCalledOnce());
+    expect(apiMocks.login).toHaveBeenCalledWith("admin@example.com", "valid-password");
+    expect(window.sessionStorage.getItem("orchid-admin-token")).toBe("backend-jwt");
+    expect(await screen.findByText("admin@example.com")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Incorrect email or password", "Incorrect email or password"],
+    ["Too many attempts. Please wait 12 seconds and try again.", "12 seconds"],
+    ["Cannot reach the server. Check that the backend is running and try again.", "Cannot reach the server"],
+  ])("shows login failure messages: %s", async (message, visibleText) => {
+    apiMocks.login.mockRejectedValue(new Error(message));
+    renderAt();
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "admin@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "wrong-password" } });
+    fireEvent.click(screen.getByRole("button", { name: /sign in to dashboard/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(visibleText);
+    expect(window.sessionStorage.getItem("orchid-admin-token")).toBeNull();
+  });
+
+  it("checks an existing token on load and clears it when verification fails", async () => {
+    window.sessionStorage.setItem("orchid-admin-token", "stale-jwt");
+    apiMocks.currentAdmin.mockRejectedValue(new Error("network unavailable"));
+    renderAt("/admin");
+
+    expect(await screen.findByRole("heading", { name: "Welcome back." })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to verify your session");
+    expect(window.sessionStorage.getItem("orchid-admin-token")).toBeNull();
+    expect(apiMocks.currentAdmin).toHaveBeenCalledOnce();
+  });
+
+  it("routes an admin 401 session-expiry event to login with a message", async () => {
+    window.sessionStorage.setItem("orchid-admin-token", "stale-jwt");
+    apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
+    renderAt("/admin");
+    await screen.findByRole("button", { name: /sign out/i });
+
+    window.sessionStorage.removeItem("orchid-admin-token");
+    window.dispatchEvent(new CustomEvent("orchid-admin-session-expired", {
+      detail: { message: "Session expired. Please sign in again." },
+    }));
+
+    expect(await screen.findByRole("heading", { name: "Welcome back." })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Session expired");
+  });
+
+  it("logout clears the token and returns to login", async () => {
+    window.sessionStorage.setItem("orchid-admin-token", "backend-jwt");
+    apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
+    renderAt("/admin");
+
+    fireEvent.click(await screen.findByRole("button", { name: /sign out/i }));
+    expect(await screen.findByRole("heading", { name: "Welcome back." })).toBeInTheDocument();
+    expect(window.sessionStorage.getItem("orchid-admin-token")).toBeNull();
   });
 });

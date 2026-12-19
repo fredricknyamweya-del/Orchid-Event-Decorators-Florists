@@ -71,6 +71,41 @@ describe("api", () => {
     expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer real-jwt");
   });
 
+  it("uses the required CRUD methods, paths, bearer headers, and JSON body", async () => {
+    const { api } = await loadApi();
+    window.sessionStorage.setItem(TOKEN_KEY, "admin-jwt");
+    const product = {
+      id: "sample-product",
+      name: "Sample Product",
+      category: "bouquet",
+      price: 2500,
+      image: "/uploads/sample.jpg",
+      description: "A sample product.",
+      includes: null,
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(201, product))
+      .mockResolvedValueOnce(response(200, product))
+      .mockResolvedValueOnce(response(204));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.createProduct(product);
+    await api.updateProduct(product.id, product);
+    await api.deleteProduct(product.id);
+
+    expect(fetchMock.mock.calls.map(([url, options]) => [url, options.method])).toEqual([
+      ["http://localhost:8000/api/products", "POST"],
+      ["http://localhost:8000/api/products/sample-product", "PUT"],
+      ["http://localhost:8000/api/products/sample-product", "DELETE"],
+    ]);
+    for (const [, options] of fetchMock.mock.calls) {
+      expect(options.headers.get("Authorization")).toBe("Bearer admin-jwt");
+    }
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(product);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(product);
+    expect(fetchMock.mock.calls[2][1].body).toBeUndefined();
+  });
+
   it("does not send demo tokens and resolves demo identity only in development", async () => {
     const { api } = await loadApi({ demoAuth: "true", dev: true });
     const fetchMock = vi.fn();
@@ -81,9 +116,12 @@ describe("api", () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     const productionApi = await loadApi({ demoAuth: "true", dev: false });
-    await expect(productionApi.login("admin@example.com", "demo")).rejects.toMatchObject({
+    const productionFetch = vi.fn().mockResolvedValue(response(401, { detail: "wrong login" }));
+    vi.stubGlobal("fetch", productionFetch);
+    await expect(productionApi.api.login("admin@example.com", "demo")).rejects.toMatchObject({
       status: 401,
     });
+    expect(productionFetch).toHaveBeenCalledTimes(1);
   });
 
   it("retries a failed GET once but does not retry writes", async () => {
@@ -103,12 +141,16 @@ describe("api", () => {
 
   it("aborts a request after the timeout and returns a network ApiError", async () => {
     const { api } = await loadApi();
-    vi.stubGlobal("setTimeout", (callback, milliseconds) => {
-      if (milliseconds === 15000) callback();
+    vi.spyOn(window, "setTimeout").mockImplementation((callback) => {
+      callback();
       return 1;
     });
     const fetchMock = vi.fn((_url, options) => new Promise((_resolve, reject) => {
-      options.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      if (options.signal.aborted) {
+        reject(new DOMException("Aborted", "AbortError"));
+      } else {
+        options.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      }
     }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -143,7 +185,13 @@ describe("api", () => {
   ])("maps HTTP %i to a friendly ApiError", async (status, message) => {
     const { api } = await loadApi();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      response(status, { detail: "backend detail" }, status === 429 ? { "Retry-After": "7" } : {}),
+      response(status, {
+        detail: status === 400
+          ? "The request could not be processed."
+          : status === 404
+            ? "The requested resource was not found."
+            : "backend detail",
+      }, status === 429 ? { "Retry-After": "7" } : {}),
     ));
 
     await expect(api.login("admin@example.com", "wrong")).rejects.toMatchObject({
@@ -189,6 +237,7 @@ describe("api", () => {
     await api.uploadProductImage(new File(["image"], "photo.jpg", { type: "image/jpeg" }));
     expect(fetchMock.mock.calls[0][1].headers.has("Content-Type")).toBe(false);
     expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer real-jwt");
+    expect(fetchMock.mock.calls[0][1].body.get("image")).toBeInstanceOf(File);
 
     expect(assetUrl("https://cdn.example.test/image.jpg")).toBe("https://cdn.example.test/image.jpg");
     expect(assetUrl("/images/bouquets/rose.jpg")).toBe("/images/bouquets/rose.jpg");
