@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, DEMO_AUTH_ENABLED, TOKEN_KEY } from "../../api.js";
 
 function AdminLogin({ onSignedIn }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(location.state?.message || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event) {

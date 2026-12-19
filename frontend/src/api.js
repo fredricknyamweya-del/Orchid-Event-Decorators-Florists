@@ -1,4 +1,5 @@
 const configuredApiUrl = import.meta.env.VITE_API_URL;
+// Vite development default; an empty configured value intentionally means same-origin.
 const API_BASE_URL = (
   configuredApiUrl === undefined
     ? "http://localhost:8000"
@@ -179,7 +180,7 @@ async function request(path, options = {}) {
     const code = body?.error?.code || body?.code || `http_${response.status}`;
     const message = friendlyMessage(response.status, path, body, retryAfter);
 
-    if (response.status === 401 && (admin || path !== "/api/auth/login") && token) {
+    if (response.status === 401 && admin && token) {
       window.sessionStorage.removeItem(TOKEN_KEY);
       window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, {
         detail: { message: "Session expired. Please sign in again." },

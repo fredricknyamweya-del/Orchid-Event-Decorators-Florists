@@ -26,6 +26,7 @@ import {
 import { businessJsonLd } from "./seo/jsonld.js";
 import FlowerPage from "./pages/FlowerPage.jsx";
 import ServicePage from "./pages/ServicePage.jsx";
+import { SESSION_EXPIRED_EVENT } from "./api.js";
 
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin.jsx"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
@@ -87,9 +88,23 @@ function Storefront() {
 
 function AdminArea({ requireLogin = false }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [token, setToken] = useState(() =>
     window.sessionStorage.getItem("orchid-admin-token"),
   );
+
+  useEffect(() => {
+    function handleSessionExpired(event) {
+      setToken(null);
+      navigate("/admin/login", {
+        replace: true,
+        state: { message: event.detail?.message || "Session expired. Please sign in again." },
+      });
+    }
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, [navigate]);
 
   return (
     <>
