@@ -1,38 +1,209 @@
 /** @vitest-environment jsdom */
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, productImageUrl } from "../api.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const TOKEN_KEY = "orchid-admin-token";
+
+async function loadApi(environment = {}) {
+  vi.resetModules();
+  vi.stubEnv("VITE_API_URL", environment.apiUrl ?? "http://localhost:8000");
+  vi.stubEnv("VITE_DEMO_AUTH", environment.demoAuth ?? "false");
+  if (environment.dev !== undefined) vi.stubEnv("DEV", environment.dev);
+  return import("../api.js");
+}
+
+function response(status, body = null, headers = {}) {
+  return new Response(body === null ? null : JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+}
 
 afterEach(() => {
   window.sessionStorage.clear();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.resetModules();
 });
 
 describe("api", () => {
-  it("uses a local demo session and resolves its admin identity", async () => {
-    vi.stubGlobal("fetch", vi.fn());
-    const { access_token: token } = await api.login("Admin@orchid.co.ke", "demo");
-    window.sessionStorage.setItem("orchid-admin-token", token);
+  beforeEach(() => {
+    vi.stubEnv("DEV", true);
+  });
 
-    await expect(api.currentAdmin()).resolves.toEqual({
-      email: "admin@orchid.co.ke",
+  it("defaults the base URL and sends JSON login credentials", async () => {
+    const { api, API_BASE_URL } = await loadApi();
+    expect(API_BASE_URL).toBe("http://localhost:8000");
+    const fetchMock = vi.fn().mockResolvedValue(
+      response(200, { access_token: "jwt-value", token_type: "bearer" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.login("admin@example.com", "secret")).resolves.toEqual({
+      access_token: "jwt-value",
+      token_type: "bearer",
     });
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/api/auth/login");
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+    expect(fetchMock.mock.calls[0][1].headers.get("Content-Type")).toBe("application/json");
+    expect(fetchMock.mock.calls[0][1].body).toBe(
+      JSON.stringify({ email: "admin@example.com", password: "secret" }),
+    );
   });
 
-  it("returns an actionable error when the backend cannot be reached", async () => {
+  it("uses relative same-origin paths when the API URL is empty", async () => {
+    const { api, API_BASE_URL } = await loadApi({ apiUrl: "" });
+    expect(API_BASE_URL).toBe("");
+    const fetchMock = vi.fn().mockResolvedValue(response(200, []));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.listProducts()).resolves.toEqual([]);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${window.location.origin}/api/products`);
+  });
+
+  it("attaches a real token to requests on the configured API origin", async () => {
+    const { api } = await loadApi({ apiUrl: "https://api.example.test///" });
+    window.sessionStorage.setItem(TOKEN_KEY, "real-jwt");
+    const fetchMock = vi.fn().mockResolvedValue(response(200, { email: "admin@example.com" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.getMe();
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/api/auth/me");
+    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer real-jwt");
+  });
+
+  it("does not send demo tokens and resolves demo identity only in development", async () => {
+    const { api } = await loadApi({ demoAuth: "true", dev: true });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { access_token: token } = await api.login("Admin@orchid.co.ke", "demo");
+    window.sessionStorage.setItem(TOKEN_KEY, token);
+    await expect(api.getMe()).resolves.toEqual({ email: "admin@orchid.co.ke" });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const productionApi = await loadApi({ demoAuth: "true", dev: false });
+    await expect(productionApi.login("admin@example.com", "demo")).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+
+  it("retries a failed GET once but does not retry writes", async () => {
+    const { api } = await loadApi();
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(response(200, []));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.listProducts()).resolves.toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockRejectedValue(new TypeError("offline"));
+    await expect(api.createProduct({})).rejects.toMatchObject({ code: "network_error" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("aborts a request after the timeout and returns a network ApiError", async () => {
+    const { api } = await loadApi();
+    vi.stubGlobal("setTimeout", (callback, milliseconds) => {
+      if (milliseconds === 15000) callback();
+      return 1;
+    });
+    const fetchMock = vi.fn((_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.listProducts()).rejects.toMatchObject({
+      status: 0,
+      code: "network_error",
+      message: expect.stringMatching(/cannot reach the server/i),
+    });
+  });
+
+  it("handles 204, empty bodies, and invalid successful JSON", async () => {
+    const { api } = await loadApi();
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response(204))
+      .mockResolvedValueOnce(new Response("", { status: 200 }))
+      .mockResolvedValueOnce(new Response("not-json", { status: 200 })));
+
+    await expect(api.deleteProduct("a-product")).resolves.toBeNull();
+    await expect(api.health()).resolves.toBeNull();
+    await expect(api.health()).rejects.toMatchObject({ code: "invalid_json", status: 200 });
+  });
+
+  it.each([
+    [400, "The request could not be processed."],
+    [401, "Incorrect email or password"],
+    [404, "The requested resource was not found."],
+    [409, "That id already exists."],
+    [413, "The image is too large. The maximum size is 5 MB."],
+    [415, "Unsupported image type. Use JPEG, PNG, WebP, or GIF."],
+    [422, "Please fix the highlighted fields."],
+    [429, "Too many attempts. Please wait 7 seconds and try again."],
+  ])("maps HTTP %i to a friendly ApiError", async (status, message) => {
+    const { api } = await loadApi();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      response(status, { detail: "backend detail" }, status === 429 ? { "Retry-After": "7" } : {}),
+    ));
+
+    await expect(api.login("admin@example.com", "wrong")).rejects.toMatchObject({
+      status,
+      message,
+      retryAfter: status === 429 ? 7 : null,
+    });
+  });
+
+  it("accepts both error shapes and extracts backend field errors", async () => {
+    const { api } = await loadApi();
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response(422, {
+        error: { code: "validation_error", message: "Invalid product", details: [{ field: "price", message: "Must be an integer." }] },
+      }))
+      .mockResolvedValueOnce(response(404, { message: "Not found in alternate API" })));
+
+    await expect(api.createProduct({})).rejects.toMatchObject({
+      code: "validation_error",
+      fieldErrors: [{ field: "price", message: "Must be an integer." }],
+    });
+    await expect(api.health()).rejects.toMatchObject({ message: "Not found in alternate API" });
+  });
+
+  it("clears the token and dispatches expiry on admin 401", async () => {
+    const { api, SESSION_EXPIRED_EVENT } = await loadApi();
+    const listener = vi.fn();
+    window.addEventListener(SESSION_EXPIRED_EVENT, listener);
+    window.sessionStorage.setItem(TOKEN_KEY, "expired-jwt");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(401, { detail: "expired" })));
+
+    await expect(api.getMe()).rejects.toMatchObject({ status: 401 });
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(1);
+    window.removeEventListener(SESSION_EXPIRED_EVENT, listener);
+  });
+
+  it("does not set multipart Content-Type and builds asset URLs correctly", async () => {
+    const { api, assetUrl } = await loadApi({ apiUrl: "https://api.example.test/" });
+    window.sessionStorage.setItem(TOKEN_KEY, "real-jwt");
+    const fetchMock = vi.fn().mockResolvedValue(response(201, { image: "/uploads/photo.jpg" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await api.uploadProductImage(new File(["image"], "photo.jpg", { type: "image/jpeg" }));
+    expect(fetchMock.mock.calls[0][1].headers.has("Content-Type")).toBe(false);
+    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer real-jwt");
+
+    expect(assetUrl("https://cdn.example.test/image.jpg")).toBe("https://cdn.example.test/image.jpg");
+    expect(assetUrl("/images/bouquets/rose.jpg")).toBe("/images/bouquets/rose.jpg");
+    expect(assetUrl("/uploads/photo.jpg")).toBe("https://api.example.test/uploads/photo.jpg");
+    const sameOriginApi = await loadApi({ apiUrl: "" });
+    expect(sameOriginApi.assetUrl("/uploads/photo.jpg")).toBe("/uploads/photo.jpg");
+  });
+
+  it("normalizes network errors", async () => {
+    const { api } = await loadApi();
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-
-    await expect(api.products()).rejects.toThrow(
-      /check that the backend is running and try again/i,
-    );
-  });
-
-  it("keeps bundled product images on the frontend origin", () => {
-    expect(productImageUrl("/images/bouquets/roses.jpg")).toBe(
-      "/images/bouquets/roses.jpg",
-    );
-    expect(productImageUrl("/uploads/roses.jpg")).toMatch(
-      /^http:\/\/localhost:8000\/uploads\/roses.jpg$/,
-    );
+    await expect(api.listProducts()).rejects.toMatchObject({
+      status: 0,
+      code: "network_error",
+      message: expect.stringMatching(/cannot reach the server/i),
+    });
   });
 });
