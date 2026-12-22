@@ -310,7 +310,8 @@ def test_login_is_case_insensitive_and_sets_cookie_auth(client):
     assert body["ok"] is True
     assert isinstance(body["csrf_token"], str)
     assert body["csrf_token"]
-    assert "orchid_csrf" in response.headers.get("Set-Cookie", "")
+    set_cookie_headers = "\n".join(response.headers.getlist("Set-Cookie"))
+    assert "orchid_csrf" in set_cookie_headers
     assert "orchid_admin_session" in response.headers.get("Set-Cookie", "")
     assert "HttpOnly" in response.headers.get("Set-Cookie", "")
     current_admin = client.get(
@@ -340,7 +341,7 @@ def test_cookie_mutations_require_matching_csrf_token(client):
     )
     csrf_token = login.get_json()["csrf_token"]
 
-    missing = client.post("/api/reviews/1", json={"status": "approved"})
+    missing = client.patch("/api/reviews/1", json={"status": "approved"})
     wrong = client.patch(
         "/api/reviews/1",
         json={"status": "approved"},

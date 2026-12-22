@@ -38,9 +38,11 @@ from app.models.product import Product
 @pytest.fixture(scope="session", autouse=True)
 def migrated_database():
 	alembic_config = Config(str(BACKEND_DIR / "alembic.ini"))
-	command.upgrade(alembic_config, "head")
-	yield
-	command.downgrade(alembic_config, "base")
+	with engine.begin() as connection:
+		alembic_config.attributes["connection"] = connection
+		command.upgrade(alembic_config, "head")
+		yield
+		command.downgrade(alembic_config, "base")
 	engine.dispose()
 	shutil.rmtree(TEST_DATA_DIR, ignore_errors=True)
 

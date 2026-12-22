@@ -28,6 +28,18 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    connection = config.attributes.get("connection")
+    if connection is not None:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
+            render_as_batch=DATABASE_URL.startswith("sqlite"),
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+        return
+
     connect_args = {"uri": True} if "mode=memory" in DATABASE_URL else {}
     engine = engine_from_config(
         config.get_section(config.config_ini_section, {}),
