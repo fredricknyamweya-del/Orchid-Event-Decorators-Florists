@@ -43,7 +43,7 @@ def restore_database(source_path: Path) -> None:
             target.close()
             source.close()
         os.replace(f"{target_path}.restore-partial", target_path)
-            os.chmod(target_path, 0o600)
+        os.chmod(target_path, 0o600)
         Path(f"{target_path}-wal").unlink(missing_ok=True)
         Path(f"{target_path}-shm").unlink(missing_ok=True)
     elif url.get_backend_name() == "postgresql":
