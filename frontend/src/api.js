@@ -5,7 +5,7 @@ const API_BASE_URL = (
     ? "http://localhost:8000"
     : String(configuredApiUrl).trim().replace(/\/+$/, "")
 );
-const TOKEN_KEY = "orchid-admin-token";
+let csrfToken = null;
 const DEMO_TOKEN_PREFIX = "orchid-demo:";
 const DEMO_AUTH_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_AUTH !== "false";
 const REQUEST_TIMEOUT_MS = 15000;
@@ -103,9 +103,9 @@ async function request(path, options = {}) {
   const { admin = false, signal: externalSignal, ...fetchOptions } = options;
   const url = requestUrl(path);
   const headers = new Headers(fetchOptions.headers || {});
-  const token = window.sessionStorage.getItem(TOKEN_KEY);
-  if (token && !token.startsWith(DEMO_TOKEN_PREFIX) && new URL(url).origin === apiOrigin()) {
-    headers.set("Authorization", `Bearer ${token}`);
+  const method = String(fetchOptions.method || "GET").toUpperCase();
+  if (admin && csrfToken && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    headers.set("X-CSRF-Token", csrfToken);
   }
   if (fetchOptions.body && !(fetchOptions.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
@@ -190,7 +190,7 @@ async function request(path, options = {}) {
     const message = friendlyMessage(response.status, path, body, retryAfter);
 
     if (response.status === 401 && admin) {
-      window.sessionStorage.removeItem(TOKEN_KEY);
+      csrfToken = null;
       window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, {
         detail: { message: "Session expired. Please sign in again." },
       }));
@@ -218,7 +218,11 @@ async function request(path, options = {}) {
 
 export const api = {
   /** @param {string} email @param {string} password @returns {Promise<{access_token: string, token_type?: string}>} */
-  logout: () => request("/api/auth/logout", { method: "POST" }),
+  logout: async () => {
+    const result = await request("/api/auth/logout", { method: "POST", admin: true });
+    csrfToken = null;
+    return result;
+  },
 
   login: async (email, password) => {
     if (DEMO_AUTH_ENABLED) {
@@ -230,25 +234,18 @@ export const api = {
         access_token: `${DEMO_TOKEN_PREFIX}${encodeURIComponent(normalizedEmail)}`,
       };
     }
-    return request("/api/auth/login", {
+    const result = await request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
+    csrfToken = result.csrf_token || null;
+    return result;
   },
 
   /** @param {RequestInit & {signal?: AbortSignal}} [options] @returns {Promise<{email: string}>} */
   currentAdmin: (options) => {
-    const token = window.sessionStorage.getItem(TOKEN_KEY);
-    if (token?.startsWith(DEMO_TOKEN_PREFIX)) {
-      try {
-        return Promise.resolve({
-          email: decodeURIComponent(token.slice(DEMO_TOKEN_PREFIX.length)),
-        });
-      } catch {
-        return Promise.reject(
-          new Error("The local demo session is invalid. Please sign in again."),
-        );
-      }
+    if (DEMO_AUTH_ENABLED) {
+      return Promise.resolve({ email: "preview-admin@orchid.local" });
     }
     return request("/api/auth/me", { ...options, admin: true });
   },
@@ -365,19 +362,8 @@ export const api = {
 
   /** @param {RequestInit & {signal?: AbortSignal}} [options] @returns {Promise<{email: string}>} */
   getMe: (options) => {
-    const token = window.sessionStorage.getItem(TOKEN_KEY);
-    if (token?.startsWith(DEMO_TOKEN_PREFIX)) {
-      try {
-        return Promise.resolve({
-          email: decodeURIComponent(token.slice(DEMO_TOKEN_PREFIX.length)),
-        });
-      } catch {
-        return Promise.reject(new ApiError({
-          status: 401,
-          code: "invalid_demo_session",
-          message: "The local demo session is invalid. Please sign in again.",
-        }));
-      }
+    if (DEMO_AUTH_ENABLED) {
+      return Promise.resolve({ email: "preview-admin@orchid.local" });
     }
     return request("/api/auth/me", { ...options, admin: true });
   },
@@ -388,7 +374,6 @@ export {
   DEMO_AUTH_ENABLED,
   DEMO_TOKEN_PREFIX,
   SESSION_EXPIRED_EVENT,
-  TOKEN_KEY,
 };
 
 /** Convert an API or frontend asset path to a usable browser URL. */

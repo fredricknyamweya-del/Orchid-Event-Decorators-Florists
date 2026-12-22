@@ -39,6 +39,12 @@ class Production(BaseConfig):
 
 
 ENVIRONMENT = os.getenv("FLASK_ENV", "development").lower()
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true" if ENVIRONMENT == "production" else "false").lower() == "true"
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax").lower()
+if COOKIE_SAMESITE not in {"lax", "strict", "none"}:
+    raise RuntimeError("COOKIE_SAMESITE must be lax, strict, or none.")
+if ENVIRONMENT == "production" and COOKIE_SAMESITE == "none" and not COOKIE_SECURE:
+    raise RuntimeError("Secure cookies are required when COOKIE_SAMESITE=none.")
 CONFIG_CLASSES = {
     "development": Development,
     "testing": Testing,

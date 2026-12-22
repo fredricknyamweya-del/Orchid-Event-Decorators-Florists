@@ -40,6 +40,7 @@ from app.routers.reviews import reviews_bp
 
 HTTP_ERROR_CODES = {
     400: ("validation_error", "The request could not be processed."),
+    403: ("csrf_error", "CSRF verification failed."),
     401: ("unauthorized", "Authentication is required."),
     404: ("not_found", "The requested resource was not found."),
     409: ("conflict", "The request conflicts with existing data."),
@@ -190,7 +191,7 @@ def create_app() -> Flask:
         origins=[FRONTEND_ORIGIN],
         supports_credentials=True,
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
     )
 
     @app.after_request

@@ -74,4 +74,4 @@ def admin_headers(client):
 		environ_overrides={"REMOTE_ADDR": "192.0.2.1"},
 	)
 	assert response.status_code == 200
-	return {"Authorization": f"Bearer {response.get_json()['access_token']}"}
+	return {"X-CSRF-Token": response.get_json()["csrf_token"]}

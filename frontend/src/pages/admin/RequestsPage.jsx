@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, DEMO_AUTH_ENABLED, DEMO_TOKEN_PREFIX, TOKEN_KEY } from "../../api.js";
+import { api, DEMO_AUTH_ENABLED } from "../../api.js";
 import { formatCurrency } from "../../utils/currency.js";
 
 const inquiryNextStatus = {
@@ -30,8 +30,7 @@ function RequestsPage() {
   const [savingKey, setSavingKey] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const previewOnly = DEMO_AUTH_ENABLED &&
-    window.sessionStorage.getItem(TOKEN_KEY)?.startsWith(DEMO_TOKEN_PREFIX);
+  const previewOnly = DEMO_AUTH_ENABLED;
 
   useEffect(() => {
     if (previewOnly) {

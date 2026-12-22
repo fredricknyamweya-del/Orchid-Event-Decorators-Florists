@@ -1,4 +1,5 @@
 import hmac
+import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from functools import wraps
@@ -36,18 +37,31 @@ def decode_access_token(token: str) -> dict:
 
 
 ADMIN_SESSION_COOKIE = "orchid_admin_session"
+CSRF_COOKIE_NAME = "orchid_csrf"
+CSRF_HEADER_NAME = "X-CSRF-Token"
+_MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def create_csrf_token() -> str:
+    return secrets.token_urlsafe(32)
 
 
 def require_admin(view: F) -> F:
 	@wraps(view)
 	def wrapped(*args, **kwargs):
-		authorization = request.headers.get("Authorization", "")
-		scheme, separator, bearer_token = authorization.partition(" ")
-		token = bearer_token if separator and scheme.lower() == "bearer" and bearer_token and " " not in bearer_token else None
-		if token is None:
-			token = request.cookies.get(ADMIN_SESSION_COOKIE)
+		token = request.cookies.get(ADMIN_SESSION_COOKIE)
 		if not token:
 			return jsonify(detail="Sign in required."), 401
+
+		if request.method in _MUTATING_METHODS:
+			csrf_cookie = request.cookies.get(CSRF_COOKIE_NAME)
+			csrf_header = request.headers.get(CSRF_HEADER_NAME)
+			if not csrf_cookie or not csrf_header:
+				return jsonify(detail="CSRF verification failed."), 403
+			cookie_bytes = csrf_cookie.encode("utf-8")
+			header_bytes = csrf_header.encode("utf-8")
+			if not hmac.compare_digest(cookie_bytes, header_bytes):
+				return jsonify(detail="CSRF verification failed."), 403
 
 		try:
 			payload = decode_access_token(token)

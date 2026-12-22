@@ -299,7 +299,7 @@ def test_gzip_is_negotiated_for_large_text_responses(client):
     assert "Accept-Encoding" in uncompressed.headers["Vary"]
 
 
-def test_login_is_case_insensitive_and_returns_eight_hour_token(client):
+def test_login_is_case_insensitive_and_sets_cookie_auth(client):
     response = client.post(
         "/api/auth/login",
         json={"email": ADMIN_EMAIL.upper(), "password": "Stage7-Test-Password!"},
@@ -307,17 +307,14 @@ def test_login_is_case_insensitive_and_returns_eight_hour_token(client):
     )
     assert response.status_code == 200
     body = response.get_json()
-    assert body["token_type"] == "bearer"
-    claims = jwt.decode(body["access_token"], SECRET_KEY, algorithms=["HS256"])
-    assert claims["sub"] == ADMIN_EMAIL
-    assert datetime.fromtimestamp(claims["exp"], UTC) - datetime.fromtimestamp(
-        claims["iat"], UTC
-    ) == timedelta(hours=8)
+    assert body["ok"] is True
+    assert isinstance(body["csrf_token"], str)
+    assert body["csrf_token"]
+    assert "orchid_csrf" in response.headers.get("Set-Cookie", "")
     assert "orchid_admin_session" in response.headers.get("Set-Cookie", "")
     assert "HttpOnly" in response.headers.get("Set-Cookie", "")
     current_admin = client.get(
         "/api/auth/me",
-        headers={"Authorization": f"Bearer {body['access_token']}"},
     )
     assert current_admin.status_code == 200
     assert current_admin.get_json() == {"email": ADMIN_EMAIL}
@@ -327,10 +324,35 @@ def test_login_is_case_insensitive_and_returns_eight_hour_token(client):
     assert cookie_admin.status_code == 200
     assert cookie_admin.get_json() == {"email": ADMIN_EMAIL}
 
-    logout = client.post("/api/auth/logout")
+    logout = client.post(
+        "/api/auth/logout",
+        headers={"X-CSRF-Token": body["csrf_token"]},
+    )
     assert logout.status_code == 200
     assert "Max-Age=0" in logout.headers.get("Set-Cookie", "")
     assert_error(client.get("/api/auth/me"), 401, "unauthorized")
+
+
+def test_cookie_mutations_require_matching_csrf_token(client):
+    login = client.post(
+        "/api/auth/login",
+        json={"email": ADMIN_EMAIL, "password": "Stage7-Test-Password!"},
+    )
+    csrf_token = login.get_json()["csrf_token"]
+
+    missing = client.post("/api/reviews/1", json={"status": "approved"})
+    wrong = client.patch(
+        "/api/reviews/1",
+        json={"status": "approved"},
+        headers={"X-CSRF-Token": "wrong-token"},
+    )
+
+    assert missing.status_code == 403
+    assert wrong.status_code == 403
+    assert_error(missing, 403, "csrf_error")
+    assert_error(wrong, 403, "csrf_error")
+
+    assert csrf_token
 
 
 def test_wrong_email_and_password_have_identical_response(client, monkeypatch):
@@ -359,7 +381,7 @@ def test_wrong_email_and_password_have_identical_response(client, monkeypatch):
     assert wrong_email.get_json() == wrong_password.get_json()
 
 
-def test_protected_route_rejects_missing_demo_expired_and_invalid_tokens(client):
+def test_protected_route_rejects_missing_bearer_demo_expired_and_invalid_tokens(client):
     assert_error(client.get("/api/auth/me"), 401, "unauthorized")
     assert_error(
         client.get(

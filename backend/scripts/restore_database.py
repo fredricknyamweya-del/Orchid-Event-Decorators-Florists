@@ -43,12 +43,13 @@ def restore_database(source_path: Path) -> None:
             target.close()
             source.close()
         os.replace(f"{target_path}.restore-partial", target_path)
+            os.chmod(target_path, 0o600)
         Path(f"{target_path}-wal").unlink(missing_ok=True)
         Path(f"{target_path}-shm").unlink(missing_ok=True)
     elif url.get_backend_name() == "postgresql":
-        backup_database()
         if shutil.which("pg_restore") is None:
             raise RuntimeError("pg_restore is required to restore PostgreSQL.")
+        backup_database()
         database_url = url.set(drivername="postgresql", password=None).render_as_string(
             hide_password=False
         )

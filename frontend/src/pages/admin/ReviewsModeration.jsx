@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, DEMO_AUTH_ENABLED, DEMO_TOKEN_PREFIX, TOKEN_KEY } from "../../api.js";
+import { api, DEMO_AUTH_ENABLED } from "../../api.js";
 import StarRating from "../../components/ui/StarRating.jsx";
 
 const statusLabels = {
@@ -15,8 +15,7 @@ function ReviewsModeration() {
 	const [savingId, setSavingId] = useState(null);
 	const [error, setError] = useState("");
 	const [notice, setNotice] = useState("");
-	const previewOnly = DEMO_AUTH_ENABLED &&
-		window.sessionStorage.getItem(TOKEN_KEY)?.startsWith(DEMO_TOKEN_PREFIX);
+	const previewOnly = DEMO_AUTH_ENABLED;
 
 	useEffect(() => {
 		if (previewOnly) {

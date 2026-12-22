@@ -86,7 +86,7 @@ Add these environment variables in the Render Web Service:
 | `BACKUP_DIR` | Recommended | `/var/data/backups` when a disk is attached |
 | `BACKUP_RETENTION_DAYS` | No | `30` |
 
-`SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH` are required at startup. `SECRET_KEY` must contain at least 32 characters. `DATABASE_URL` defaults to `sqlite:///./orchid.db`, `FRONTEND_ORIGIN` defaults to `http://localhost:5173`, and `UPLOAD_DIR` defaults to `uploads`. For production, configure a persistent database and upload directory explicitly.
+`SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH` are required at startup. `SECRET_KEY` must contain at least 32 characters. `DATABASE_URL` defaults to `sqlite:///instance/orchid_dev.db`, `FRONTEND_ORIGIN` defaults to `http://localhost:5173`, and `UPLOAD_DIR` defaults to `uploads`. For production, configure a persistent database and upload directory explicitly.
 
 Generate `SECRET_KEY` locally if needed:
 

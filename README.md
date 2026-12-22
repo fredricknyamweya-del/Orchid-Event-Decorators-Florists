@@ -180,12 +180,14 @@ The site runs at http://localhost:5173.
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | No | `sqlite:///./orchid.db` | SQLAlchemy database URL |
+| `DATABASE_URL` | No | `sqlite:///instance/orchid_dev.db` | SQLAlchemy database URL |
 | `SECRET_KEY` | Production | Temporary per-process key in development | Signs and verifies HS256 admin JWTs |
 | `ADMIN_EMAIL` | Production | Empty; admin login unavailable | Only accepted admin email |
 | `ADMIN_PASSWORD_HASH` | Production | Empty; admin login unavailable | bcrypt password hash for the admin |
 | `FRONTEND_ORIGIN` | No | `http://localhost:5173` | Single allowed CORS origin |
 | `UPLOAD_DIR` | No | `uploads` | Server-side product image directory |
+| `BACKUP_DIR` | No | `backups` | Local database backup destination |
+| `BACKUP_RETENTION_DAYS` | No | `30` | Local backup cleanup window |
 
 Production startup fails if `SECRET_KEY`, `ADMIN_EMAIL`, or
 `ADMIN_PASSWORD_HASH` is empty, or if `SECRET_KEY` is shorter than 32 characters.

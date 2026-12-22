@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, TOKEN_KEY } from "../../api.js";
+import { api } from "../../api.js";
 
 function AdminLayout({ children, onSignOut }) {
   const navigate = useNavigate();
@@ -15,7 +15,6 @@ function AdminLayout({ children, onSignOut }) {
       })
       .catch((error) => {
         if (controller.signal.aborted || error?.status === 401) return;
-        window.sessionStorage.removeItem(TOKEN_KEY);
         onSignOut();
         navigate("/admin/login", {
           replace: true,
@@ -31,7 +30,6 @@ function AdminLayout({ children, onSignOut }) {
     } catch {
       // Local sign-out still completes if the server is unreachable.
     }
-    window.sessionStorage.removeItem(TOKEN_KEY);
     onSignOut();
     navigate("/admin/login", { replace: true });
   }

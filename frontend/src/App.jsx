@@ -26,7 +26,7 @@ import {
 import { businessJsonLd } from "./seo/jsonld.js";
 import FlowerPage from "./pages/FlowerPage.jsx";
 import ServicePage from "./pages/ServicePage.jsx";
-import { SESSION_EXPIRED_EVENT } from "./api.js";
+import { api, DEMO_AUTH_ENABLED, SESSION_EXPIRED_EVENT } from "./api.js";
 
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin.jsx"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout.jsx"));
@@ -91,14 +91,29 @@ function Storefront() {
 function AdminArea({ requireLogin = false }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [token, setToken] = useState(() =>
-    window.sessionStorage.getItem("orchid-admin-token"),
-  );
-  const handleSignOut = useCallback(() => setToken(null), []);
+  const [authenticated, setAuthenticated] = useState(DEMO_AUTH_ENABLED ? false : null);
+  const [checkingSession, setCheckingSession] = useState(!DEMO_AUTH_ENABLED);
+  const handleSignOut = useCallback(() => setAuthenticated(false), []);
+
+  useEffect(() => {
+    if (DEMO_AUTH_ENABLED) return undefined;
+    let active = true;
+    api.currentAdmin()
+      .then(() => {
+        if (active) setAuthenticated(true);
+      })
+      .catch(() => {
+        if (active) setAuthenticated(false);
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     function handleSessionExpired(event) {
-      setToken(null);
+      setAuthenticated(false);
       navigate("/admin/login", {
         replace: true,
         state: { message: event.detail?.message || "Session expired. Please sign in again." },
@@ -117,9 +132,9 @@ function AdminArea({ requireLogin = false }) {
         title={ADMIN_TITLE}
         noindex
       />
-      {requireLogin && token ? (
+      {checkingSession ? null : requireLogin && authenticated ? (
         <Navigate to="/admin" replace />
-      ) : !token ? (
+      ) : !authenticated ? (
         <AdminLogin onSignedIn={setToken} />
       ) : (
         <AdminLayout onSignOut={handleSignOut}>

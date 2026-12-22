@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { useLocation } from "react-router-dom";
-import { api, DEMO_AUTH_ENABLED, DEMO_TOKEN_PREFIX, TOKEN_KEY } from "../api.js";
+import { api, DEMO_AUTH_ENABLED } from "../api.js";
 import { bouquets, giftPackages } from "../data/products.js";
 
 const ProductsContext = createContext(null);
@@ -94,11 +94,7 @@ export function ProductsProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const token = window.sessionStorage.getItem(TOKEN_KEY);
-    const demoPreview =
-      DEMO_AUTH_ENABLED &&
-      pathname.startsWith("/admin") &&
-      (!token || token.startsWith(DEMO_TOKEN_PREFIX));
+    const demoPreview = DEMO_AUTH_ENABLED && pathname.startsWith("/admin");
     if (demoPreview) {
       setProducts(fallbackProducts);
       setCatalogError("");

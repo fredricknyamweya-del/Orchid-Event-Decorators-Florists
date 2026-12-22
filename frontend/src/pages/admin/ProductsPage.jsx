@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { api, DEMO_AUTH_ENABLED, DEMO_TOKEN_PREFIX, productImageUrl, TOKEN_KEY } from "../../api.js";
+import { api, DEMO_AUTH_ENABLED, productImageUrl } from "../../api.js";
 import { useProducts } from "../../context/ProductsContext.jsx";
 import { formatCurrency } from "../../utils/currency.js";
 
@@ -68,8 +68,7 @@ function ProductsPage() {
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const fileInput = useRef(null);
-  const previewOnly = DEMO_AUTH_ENABLED &&
-    window.sessionStorage.getItem(TOKEN_KEY)?.startsWith(DEMO_TOKEN_PREFIX);
+  const previewOnly = DEMO_AUTH_ENABLED;
 
   const visibleProducts = useMemo(() => products.filter((product) => {
     const matchesCategory = category === "all" || product.category === category;
