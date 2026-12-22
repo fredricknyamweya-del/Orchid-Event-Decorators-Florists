@@ -56,7 +56,6 @@ async function openCreateForm() {
 
 beforeEach(() => {
   window.sessionStorage.clear();
-  window.sessionStorage.setItem("orchid-admin-token", "backend-jwt");
   apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
   apiMocks.products.mockResolvedValue([liveProduct]);
   apiMocks.createProduct.mockReset().mockResolvedValue(liveProduct);

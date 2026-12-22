@@ -62,7 +62,6 @@ describe("api", () => {
 
   it("uses the cookie and CSRF header on the configured API origin", async () => {
     const { api } = await loadApi({ apiUrl: "https://api.example.test///" });
-    window.sessionStorage.setItem(TOKEN_KEY, "real-jwt");
     const fetchMock = vi.fn().mockResolvedValue(response(200, { email: "admin@example.com" }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -73,7 +72,9 @@ describe("api", () => {
 
   it("uses cookie auth and CSRF headers for admin CRUD requests", async () => {
     const { api } = await loadApi();
-    window.sessionStorage.setItem(TOKEN_KEY, "admin-jwt");
+    const loginMock = vi.fn().mockResolvedValue(response(200, { ok: true, csrf_token: "csrf-value" }));
+    vi.stubGlobal("fetch", loginMock);
+    await api.login("admin@example.com", "secret");
     const product = {
       id: "sample-product",
       name: "Sample Product",
@@ -99,7 +100,9 @@ describe("api", () => {
       ["http://localhost:8000/api/products/sample-product", "DELETE"],
     ]);
     for (const [, options] of fetchMock.mock.calls) {
-      expect(options.headers.get("Authorization")).toBe("Bearer admin-jwt");
+      expect(options.headers.get("Authorization")).toBeNull();
+      expect(options.headers.get("X-CSRF-Token")).toBe("csrf-value");
+      expect(options.credentials).toBe("include");
     }
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(product);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(product);
@@ -108,7 +111,6 @@ describe("api", () => {
 
   it("submits reviews publicly and restricts listing and moderation to admin routes", async () => {
     const { api } = await loadApi();
-    window.sessionStorage.setItem(TOKEN_KEY, "admin-jwt");
     const review = { name: "Amina", rating: 5, comment: "Beautiful flowers, delivered on time." };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(response(201, { id: 8, status: "pending" }))
@@ -128,16 +130,15 @@ describe("api", () => {
       ["http://localhost:8000/api/reviews/admin", "GET"],
       ["http://localhost:8000/api/reviews/8", "PATCH"],
     ]);
-    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
-    expect(fetchMock.mock.calls[2][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
-    expect(fetchMock.mock.calls[3][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
+    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBeNull();
+    expect(fetchMock.mock.calls[2][1].headers.get("Authorization")).toBeNull();
+    expect(fetchMock.mock.calls[3][1].headers.get("Authorization")).toBeNull();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(review);
     expect(JSON.parse(fetchMock.mock.calls[3][1].body)).toEqual({ status: "approved" });
   });
 
   it("persists customer inquiries and orders and exposes protected admin updates", async () => {
     const { api } = await loadApi();
-    window.sessionStorage.setItem(TOKEN_KEY, "admin-jwt");
     const inquiry = { name: "Amina", phone: "0712345678", occasion: "Wedding" };
     const order = { name: "Amina", phone: "0712345678", delivery_area: "Westlands", items: [] };
     const fetchMock = vi.fn()
@@ -168,7 +169,7 @@ describe("api", () => {
       ["http://localhost:8000/api/orders/4", "PATCH"],
     ]);
     for (const index of [3, 4, 5, 6]) {
-      expect(fetchMock.mock.calls[index][1].headers.get("Authorization")).toBe("Bearer admin-jwt");
+      expect(fetchMock.mock.calls[index][1].headers.get("Authorization")).toBeNull();
     }
   });
 
@@ -177,7 +178,6 @@ describe("api", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const { access_token: token } = await api.login("Admin@orchid.co.ke", "demo");
-    window.sessionStorage.setItem(TOKEN_KEY, token);
     await expect(api.getMe()).resolves.toEqual({ email: "admin@orchid.co.ke" });
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -290,7 +290,6 @@ describe("api", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(401, { detail: "expired" })));
 
     await expect(api.getMe()).rejects.toMatchObject({ status: 401 });
-    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
     expect(listener).toHaveBeenCalledTimes(1);
     window.removeEventListener(SESSION_EXPIRED_EVENT, listener);
   });
@@ -306,7 +305,6 @@ describe("api", () => {
 
   it("does not set multipart Content-Type and builds asset URLs correctly", async () => {
     const { api, assetUrl } = await loadApi({ apiUrl: "https://api.example.test/" });
-    window.sessionStorage.setItem(TOKEN_KEY, "real-jwt");
     const fetchMock = vi.fn().mockResolvedValue(response(201, { image: "/uploads/photo.jpg" }));
     vi.stubGlobal("fetch", fetchMock);
     await api.uploadProductImage(new File(["image"], "photo.jpg", { type: "image/jpeg" }));

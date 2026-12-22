@@ -97,7 +97,6 @@ describe("admin login and session", () => {
     renderAt("/admin");
     await screen.findByRole("button", { name: /sign out/i });
 
-    window.sessionStorage.removeItem("orchid-admin-token");
     window.dispatchEvent(new CustomEvent("orchid-admin-session-expired", {
       detail: { message: "Session expired. Please sign in again." },
     }));
@@ -107,7 +106,6 @@ describe("admin login and session", () => {
   });
 
   it("logout clears the token and returns to login", async () => {
-    window.sessionStorage.setItem("orchid-admin-token", "backend-jwt");
     apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
     renderAt("/admin");
 

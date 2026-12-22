@@ -34,7 +34,6 @@ describe("review moderation", () => {
     };
     apiMocks.adminReviews.mockResolvedValue([pendingReview]);
     apiMocks.moderateReview.mockResolvedValue({ ...pendingReview, status: "approved" });
-    window.sessionStorage.setItem("orchid-admin-token", "backend-jwt");
     render(<ReviewsModeration />);
 
     expect(await screen.findByText(pendingReview.text)).toBeInTheDocument();
