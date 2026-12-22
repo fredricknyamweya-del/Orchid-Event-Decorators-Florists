@@ -26,11 +26,11 @@ os.environ.update(
 )
 
 from alembic.config import Config
-from sqlalchemy import delete
+from sqlalchemy import delete, text
 
 from alembic import command
 from app.core import rate_limit
-from app.core.database import SessionLocal, engine
+from app.core.database import Base, SessionLocal, engine
 from app.main import create_app
 from app.models.product import Product
 
@@ -49,9 +49,12 @@ def migrated_database():
 
 @pytest.fixture
 def client(migrated_database):
-	with SessionLocal() as db:
-		db.execute(delete(Product))
-		db.commit()
+	with engine.connect() as connection:
+		connection.execute(text("PRAGMA foreign_keys=OFF"))
+		for table in reversed(Base.metadata.sorted_tables):
+			connection.execute(table.delete())
+		connection.commit()
+		connection.execute(text("PRAGMA foreign_keys=ON"))
 
 	with rate_limit._attempts_lock:
 		rate_limit._login_attempts.clear()

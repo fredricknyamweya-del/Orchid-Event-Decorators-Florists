@@ -82,7 +82,7 @@ def test_health_and_unknown_route_error_shape(client):
     assert missing.mimetype == "text/html"
 
 
-def test_review_submission_requires_admin_approval_before_publication(client, admin_headers):
+def test_review_submission_requires_admin_approval_before_publication(client):
     review_data = {
         "name": "Review Queue Customer",
         "rating": 5,
@@ -101,6 +101,11 @@ def test_review_submission_requires_admin_approval_before_publication(client, ad
     unauthorized = client.get("/api/reviews/admin")
     assert unauthorized.status_code == 401
 
+    login = client.post(
+        "/api/auth/login",
+        json={"email": ADMIN_EMAIL, "password": "Stage7-Test-Password!"},
+    )
+    admin_headers = {"X-CSRF-Token": login.get_json()["csrf_token"]}
     admin_list = client.get("/api/reviews/admin", headers=admin_headers)
     assert any(review["id"] == review_id for review in admin_list.get_json())
 
