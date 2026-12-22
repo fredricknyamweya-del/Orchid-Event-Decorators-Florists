@@ -50,8 +50,8 @@ describe("admin login and session", () => {
     expect(apiMocks.login).not.toHaveBeenCalled();
   });
 
-  it("stores a successful token and opens the catalogue after session verification", async () => {
-    apiMocks.login.mockResolvedValue({ access_token: "backend-jwt", token_type: "bearer" });
+  it("uses cookie login state and opens the catalogue after session verification", async () => {
+    apiMocks.login.mockResolvedValue({ ok: true, csrf_token: "csrf-value" });
     apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
     renderAt();
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: " admin@example.com " } });
@@ -61,7 +61,7 @@ describe("admin login and session", () => {
     expect(await screen.findByRole("heading", { name: "Good things, growing." })).toBeInTheDocument();
     await waitFor(() => expect(apiMocks.currentAdmin).toHaveBeenCalledOnce());
     expect(apiMocks.login).toHaveBeenCalledWith("admin@example.com", "valid-password");
-    expect(window.sessionStorage.getItem("orchid-admin-token")).toBe("backend-jwt");
+    expect(window.sessionStorage.length).toBe(0);
     expect(await screen.findByText("admin@example.com")).toBeInTheDocument();
   });
 

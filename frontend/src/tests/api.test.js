@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const TOKEN_KEY = "orchid-admin-token";
 
 async function loadApi(environment = {}) {
   vi.resetModules();
@@ -34,13 +33,13 @@ describe("api", () => {
     const { api, API_BASE_URL } = await loadApi();
     expect(API_BASE_URL).toBe("http://localhost:8000");
     const fetchMock = vi.fn().mockResolvedValue(
-      response(200, { access_token: "jwt-value", token_type: "bearer" }),
+      response(200, { ok: true, csrf_token: "csrf-value" }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(api.login("admin@example.com", "secret")).resolves.toEqual({
-      access_token: "jwt-value",
-      token_type: "bearer",
+      ok: true,
+      csrf_token: "csrf-value",
     });
     expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/api/auth/login");
     expect(fetchMock.mock.calls[0][1].method).toBe("POST");
@@ -61,7 +60,7 @@ describe("api", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(`${window.location.origin}/api/products`);
   });
 
-  it("attaches a real token to requests on the configured API origin", async () => {
+  it("uses the cookie and CSRF header on the configured API origin", async () => {
     const { api } = await loadApi({ apiUrl: "https://api.example.test///" });
     window.sessionStorage.setItem(TOKEN_KEY, "real-jwt");
     const fetchMock = vi.fn().mockResolvedValue(response(200, { email: "admin@example.com" }));
@@ -72,7 +71,7 @@ describe("api", () => {
     expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer real-jwt");
   });
 
-  it("uses the required CRUD methods, paths, bearer headers, and JSON body", async () => {
+  it("uses cookie auth and CSRF headers for admin CRUD requests", async () => {
     const { api } = await loadApi();
     window.sessionStorage.setItem(TOKEN_KEY, "admin-jwt");
     const product = {

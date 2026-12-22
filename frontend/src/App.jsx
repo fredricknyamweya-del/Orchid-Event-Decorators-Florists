@@ -135,7 +135,7 @@ function AdminArea({ requireLogin = false }) {
       {checkingSession ? null : requireLogin && authenticated ? (
         <Navigate to="/admin" replace />
       ) : !authenticated ? (
-        <AdminLogin onSignedIn={setToken} />
+        <AdminLogin onSignedIn={setAuthenticated} />
       ) : (
         <AdminLayout onSignOut={handleSignOut}>
           {pathname.startsWith("/admin/reviews")
