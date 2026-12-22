@@ -80,8 +80,7 @@ describe("admin login and session", () => {
     expect(window.sessionStorage.getItem("orchid-admin-token")).toBeNull();
   });
 
-  it("checks an existing token on load and clears it when verification fails", async () => {
-    window.sessionStorage.setItem("orchid-admin-token", "stale-jwt");
+  it("checks the cookie session on load and clears state when verification fails", async () => {
     apiMocks.currentAdmin.mockRejectedValue(new Error("network unavailable"));
     renderAt("/admin");
 
@@ -92,7 +91,6 @@ describe("admin login and session", () => {
   });
 
   it("routes an admin 401 session-expiry event to login with a message", async () => {
-    window.sessionStorage.setItem("orchid-admin-token", "stale-jwt");
     apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
     renderAt("/admin");
     await screen.findByRole("button", { name: /sign out/i });
@@ -111,6 +109,6 @@ describe("admin login and session", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: /sign out/i }));
     expect(await screen.findByRole("heading", { name: "Welcome back." })).toBeInTheDocument();
-    expect(window.sessionStorage.getItem("orchid-admin-token")).toBeNull();
+    expect(window.sessionStorage.length).toBe(0);
   });
 });

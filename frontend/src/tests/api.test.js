@@ -67,7 +67,8 @@ describe("api", () => {
 
     await api.getMe();
     expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/api/auth/me");
-    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer real-jwt");
+    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBeNull();
+    expect(fetchMock.mock.calls[0][1].credentials).toBe("include");
   });
 
   it("uses cookie auth and CSRF headers for admin CRUD requests", async () => {
@@ -282,11 +283,10 @@ describe("api", () => {
     await expect(api.health()).rejects.toMatchObject({ message: "Not found in alternate API" });
   });
 
-  it("clears the token and dispatches expiry on admin 401", async () => {
+  it("dispatches expiry on admin 401", async () => {
     const { api, SESSION_EXPIRED_EVENT } = await loadApi();
     const listener = vi.fn();
     window.addEventListener(SESSION_EXPIRED_EVENT, listener);
-    window.sessionStorage.setItem(TOKEN_KEY, "expired-jwt");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(401, { detail: "expired" })));
 
     await expect(api.getMe()).rejects.toMatchObject({ status: 401 });
@@ -296,7 +296,6 @@ describe("api", () => {
 
   it("maps an authenticated 401 to the session-expired message", async () => {
     const { api } = await loadApi();
-    window.sessionStorage.setItem(TOKEN_KEY, "expired-jwt");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(401, { detail: "expired" })));
     await expect(api.getMe()).rejects.toMatchObject({
       message: "Session expired. Please sign in again.",
@@ -309,7 +308,7 @@ describe("api", () => {
     vi.stubGlobal("fetch", fetchMock);
     await api.uploadProductImage(new File(["image"], "photo.jpg", { type: "image/jpeg" }));
     expect(fetchMock.mock.calls[0][1].headers.has("Content-Type")).toBe(false);
-    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer real-jwt");
+    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBeNull();
     expect(fetchMock.mock.calls[0][1].body.has("image")).toBe(true);
     expect(fetchMock.mock.calls[0][1].body.get("image")).toBeInstanceOf(File);
 
