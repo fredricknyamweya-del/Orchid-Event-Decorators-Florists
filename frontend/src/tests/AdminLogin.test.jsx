@@ -31,7 +31,7 @@ function renderAt(path = "/admin/login") {
 beforeEach(() => {
   window.sessionStorage.clear();
   apiMocks.login.mockReset();
-  apiMocks.currentAdmin.mockReset().mockResolvedValue({ email: "admin@example.com" });
+  apiMocks.currentAdmin.mockReset().mockRejectedValue({ status: 401 });
   apiMocks.products.mockReset().mockResolvedValue([]);
 });
 
