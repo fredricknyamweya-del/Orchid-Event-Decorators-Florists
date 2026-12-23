@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "../App.jsx";
 
@@ -96,9 +96,11 @@ describe("admin login and session", () => {
     renderAt("/admin");
     await screen.findByRole("button", { name: /sign out/i });
 
-    window.dispatchEvent(new CustomEvent("orchid-admin-session-expired", {
-      detail: { message: "Session expired. Please sign in again." },
-    }));
+    act(() => {
+      window.dispatchEvent(new CustomEvent("orchid-admin-session-expired", {
+        detail: { message: "Session expired. Please sign in again." },
+      }));
+    });
 
     expect(await screen.findByRole("heading", { name: "Welcome back." })).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toHaveTextContent("Session expired");
