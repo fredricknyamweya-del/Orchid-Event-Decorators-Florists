@@ -17,6 +17,7 @@ vi.mock("../api.js", () => ({
   DEMO_TOKEN_PREFIX: "orchid-demo:",
   SESSION_EXPIRED_EVENT: "orchid-admin-session-expired",
   TOKEN_KEY: "orchid-admin-token",
+  productImageUrl: (path) => path,
 }));
 
 function renderAt(path = "/admin/login") {
@@ -30,7 +31,7 @@ function renderAt(path = "/admin/login") {
 beforeEach(() => {
   window.sessionStorage.clear();
   apiMocks.login.mockReset();
-  apiMocks.currentAdmin.mockReset();
+  apiMocks.currentAdmin.mockReset().mockResolvedValue({ email: "admin@example.com" });
   apiMocks.products.mockReset().mockResolvedValue([]);
 });
 

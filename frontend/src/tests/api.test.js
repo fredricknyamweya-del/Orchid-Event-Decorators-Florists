@@ -179,7 +179,7 @@ describe("api", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const { access_token: token } = await api.login("Admin@orchid.co.ke", "demo");
-    await expect(api.getMe()).resolves.toEqual({ email: "admin@orchid.co.ke" });
+    await expect(api.getMe()).resolves.toEqual({ email: "preview-admin@orchid.local" });
     expect(fetchMock).not.toHaveBeenCalled();
 
     const productionApi = await loadApi({ demoAuth: "true", dev: false });

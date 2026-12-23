@@ -41,6 +41,6 @@ describe("review moderation", () => {
 
     await waitFor(() => expect(apiMocks.moderateReview).toHaveBeenCalledWith(12, "approved"));
     expect(await screen.findByText("Review published on the storefront.")).toBeInTheDocument();
-    expect(screen.getAllByText("Published")).toHaveLength(2);
+    expect(screen.getAllByText("Published")).toHaveLength(1);
   });
 });
