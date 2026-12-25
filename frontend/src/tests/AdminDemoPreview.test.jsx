@@ -32,7 +32,6 @@ afterEach(() => {
 
 describe("demo admin preview", () => {
   it("shows a preview-only banner and disables catalogue mutations", async () => {
-    window.sessionStorage.setItem("orchid-admin-token", "orchid-demo:preview%40example.com");
     render(
       <MemoryRouter initialEntries={["/admin"]}>
         <App />

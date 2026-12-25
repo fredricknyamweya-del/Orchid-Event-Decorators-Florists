@@ -74,14 +74,30 @@ describe("api", () => {
   it("restores the CSRF header from the authenticated session after a reload", async () => {
     const { api } = await loadApi();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      response(200, { ok: true, csrf_token: "initial-csrf" }),
+    ));
+    await api.login("admin@example.com", "secret");
+
+    const reloadedApi = await loadApi();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
       response(200, { email: "admin@example.com", csrf_token: "restored-csrf" }),
     ));
-    await api.currentAdmin();
+    await reloadedApi.api.currentAdmin();
 
     const fetchMock = vi.fn().mockResolvedValue(response(201, { id: "sample" }));
     vi.stubGlobal("fetch", fetchMock);
-    await api.createProduct({ id: "sample" });
+    await reloadedApi.api.createProduct({ id: "sample" });
     expect(fetchMock.mock.calls[0][1].headers.get("X-CSRF-Token")).toBe("restored-csrf");
+  });
+
+  it("uses backend authentication by default in development", async () => {
+    const { api } = await loadApi({ demoAuth: "", dev: true });
+    const fetchMock = vi.fn().mockResolvedValue(response(200, { ok: true, csrf_token: "csrf" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.login("admin@example.com", "secret")).resolves.toMatchObject({ ok: true });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/api/auth/login");
   });
 
   it("uses cookie auth and CSRF headers for admin CRUD requests", async () => {
