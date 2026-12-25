@@ -9,8 +9,6 @@ import { ProductsProvider } from "../context/ProductsContext.jsx";
 vi.mock("../api.js", () => ({
   api: { products: vi.fn() },
   DEMO_AUTH_ENABLED: false,
-  DEMO_TOKEN_PREFIX: "orchid-demo:",
-  TOKEN_KEY: "orchid-admin-token",
 }));
 
 function CartProbe() {

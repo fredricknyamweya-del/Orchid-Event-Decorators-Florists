@@ -18,9 +18,7 @@ vi.mock("../api.js", () => ({
   api: apiMocks,
   API_BASE_URL: "http://localhost:8000",
   DEMO_AUTH_ENABLED: true,
-  DEMO_TOKEN_PREFIX: "orchid-demo:",
   SESSION_EXPIRED_EVENT: "orchid-admin-session-expired",
-  TOKEN_KEY: "orchid-admin-token",
   productImageUrl: (path) => path,
 }));
 

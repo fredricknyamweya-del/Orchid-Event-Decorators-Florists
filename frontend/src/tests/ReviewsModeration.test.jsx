@@ -10,8 +10,6 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock("../api.js", () => ({
   api: apiMocks,
   DEMO_AUTH_ENABLED: false,
-  DEMO_TOKEN_PREFIX: "orchid-demo:",
-  TOKEN_KEY: "orchid-admin-token",
 }));
 
 import ReviewsModeration from "../pages/admin/ReviewsModeration.jsx";
