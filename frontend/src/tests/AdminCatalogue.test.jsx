@@ -6,6 +6,7 @@ import App from "../App.jsx";
 
 const apiMocks = vi.hoisted(() => ({
   login: vi.fn(),
+  logout: vi.fn(),
   currentAdmin: vi.fn(),
   products: vi.fn(),
   createProduct: vi.fn(),
@@ -54,6 +55,7 @@ async function openCreateForm() {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  apiMocks.logout.mockReset().mockResolvedValue({ ok: true });
   apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
   apiMocks.products.mockResolvedValue([liveProduct]);
   apiMocks.createProduct.mockReset().mockResolvedValue(liveProduct);
@@ -69,6 +71,18 @@ afterEach(() => {
 });
 
 describe("admin catalogue manager", () => {
+  it("opens account navigation from the signed-in email and signs out", async () => {
+    renderAdmin();
+    fireEvent.click(await screen.findByRole("button", { name: /admin@example.com/i }));
+
+    expect(screen.getByRole("complementary", { name: "Account navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reviews" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /sign out/i }));
+
+    await waitFor(() => expect(apiMocks.logout).toHaveBeenCalledOnce());
+    expect(await screen.findByRole("heading", { name: "Welcome back." })).toBeInTheDocument();
+  });
+
   it("creates products with validated, normalized fields and uploads an image", async () => {
     apiMocks.products.mockResolvedValue([]);
     renderAdmin();

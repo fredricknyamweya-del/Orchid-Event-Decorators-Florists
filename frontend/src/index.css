@@ -1040,6 +1040,96 @@ a {
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.admin-user:focus-visible,
+.admin-drawer-close:focus-visible,
+.admin-drawer-nav a:focus-visible {
+  outline: 2px solid #98666e;
+  outline-offset: 3px;
+}
+
+.admin-drawer-backdrop {
+  position: fixed;
+  z-index: 29;
+  inset: 0;
+  border: 0;
+  background: rgb(25 17 18 / 38%);
+  cursor: pointer;
+}
+
+.admin-account-drawer {
+  position: fixed;
+  z-index: 30;
+  inset: 0 0 0 auto;
+  display: flex;
+  width: min(22rem, 88vw);
+  flex-direction: column;
+  border-left: 1px solid #e8e1da;
+  background: #fffcf8;
+  padding: 1.5rem;
+  box-shadow: -1rem 0 2.5rem rgb(35 22 24 / 12%);
+}
+
+.admin-drawer-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #eee6df;
+  padding-bottom: 1.25rem;
+}
+
+.admin-drawer-heading > div {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.admin-drawer-heading strong {
+  overflow-wrap: anywhere;
+  color: #432a30;
+  font-size: 0.85rem;
+}
+
+.admin-drawer-close {
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  border: 1px solid #e8e1da;
+  background: transparent;
+  color: #56353d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.2rem;
+}
+
+.admin-drawer-nav {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem 0;
+}
+
+.admin-drawer-nav a {
+  padding: 0.8rem 0.6rem;
+  color: #56353d;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.admin-drawer-nav a:hover {
+  background: #f5eeeb;
+}
+
+.admin-account-drawer > .admin-signout-button {
+  margin-top: auto;
 }
 
 .admin-user-avatar {
