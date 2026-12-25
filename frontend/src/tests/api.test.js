@@ -333,13 +333,16 @@ describe("api", () => {
 
   it("does not set multipart Content-Type and builds asset URLs correctly", async () => {
     const { api, assetUrl } = await loadApi({ apiUrl: "https://api.example.test/" });
-    const fetchMock = vi.fn().mockResolvedValue(response(201, { image: "/uploads/photo.jpg" }));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(200, { provider: "local" }))
+      .mockResolvedValueOnce(response(201, { image: "/uploads/photo.jpg" }));
     vi.stubGlobal("fetch", fetchMock);
     await api.uploadProductImage(new File(["image"], "photo.jpg", { type: "image/jpeg" }));
-    expect(fetchMock.mock.calls[0][1].headers.has("Content-Type")).toBe(false);
-    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBeNull();
-    expect(fetchMock.mock.calls[0][1].body.has("image")).toBe(true);
-    expect(fetchMock.mock.calls[0][1].body.get("image")).toBeInstanceOf(File);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1].headers.has("Content-Type")).toBe(false);
+    expect(fetchMock.mock.calls[1][1].headers.get("Authorization")).toBeNull();
+    expect(fetchMock.mock.calls[1][1].body.has("image")).toBe(true);
+    expect(fetchMock.mock.calls[1][1].body.get("image")).toBeInstanceOf(File);
 
     expect(assetUrl("https://cdn.example.test/image.jpg")).toBe("https://cdn.example.test/image.jpg");
     expect(assetUrl("/images/bouquets/rose.jpg")).toBe("/images/bouquets/rose.jpg");
@@ -347,6 +350,30 @@ describe("api", () => {
     expect(assetUrl("/uploads/photo.jpg")).toBe("https://api.example.test/uploads/photo.jpg");
     const sameOriginApi = await loadApi({ apiUrl: "" });
     expect(sameOriginApi.assetUrl("/uploads/photo.jpg")).toBe("/uploads/photo.jpg");
+  });
+
+  it("uploads directly to S3 and finalizes through the authenticated API", async () => {
+    const { api } = await loadApi({ apiUrl: "https://api.example.test" });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(200, { provider: "s3" }))
+      .mockResolvedValueOnce(response(201, {
+        uploadId: "upload-123",
+        uploadUrl: "https://upload.example.test/",
+        fields: { key: "staging/upload-123", "Content-Type": "image/jpeg" },
+      }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(response(200, { image: "https://cdn.example.test/products/photo.jpg" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.uploadProductImage(new File(["image"], "photo.jpg", { type: "image/jpeg" })))
+      .resolves.toEqual({ image: "https://cdn.example.test/products/photo.jpg" });
+
+    expect(fetchMock.mock.calls[2][0]).toBe("https://upload.example.test/");
+    expect(fetchMock.mock.calls[2][1].credentials).toBe("omit");
+    expect(fetchMock.mock.calls[2][1].body.get("key")).toBe("staging/upload-123");
+    expect(fetchMock.mock.calls[2][1].body.get("file")).toBeInstanceOf(File);
+    expect(fetchMock.mock.calls[3][0]).toBe("https://api.example.test/api/products/images/upload-123/complete");
+    expect(fetchMock.mock.calls[3][1].credentials).toBe("include");
   });
 
   it("normalizes network errors", async () => {

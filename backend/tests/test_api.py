@@ -790,6 +790,81 @@ def test_upload_content_size_serving_and_cleanup(client, admin_headers):
     assert not orphan.exists()
 
 
+def test_s3_upload_is_verified_finalized_and_attached_to_product(client, admin_headers, monkeypatch):
+    from app.routers import products as products_router
+
+    monkeypatch.setattr(products_router, "MEDIA_STORAGE_PROVIDER", "s3")
+    monkeypatch.setattr(products_router, "CDN_BASE_URL", "https://cdn.example.test")
+    monkeypatch.setattr(products_router.media_storage, "CDN_BASE_URL", "https://cdn.example.test")
+    saved_uploads = []
+    deleted_uploads = []
+    deleted_assets = []
+    staged = {}
+
+    def create_upload_form(key, mime_type, max_bytes, expires_in):
+        staged["key"] = key
+        staged["mime_type"] = mime_type
+        assert max_bytes == 5 * 1024 * 1024
+        assert expires_in >= 60
+        return {"url": "https://upload.example.test/", "fields": {"key": key, "Content-Type": mime_type}}
+
+    monkeypatch.setattr(products_router.media_storage, "create_upload_form", create_upload_form)
+    monkeypatch.setattr(
+        products_router.media_storage,
+        "read_staged_object",
+        lambda key, _max_bytes: (png_bytes(), "image/png") if key == staged["key"] else (b"", None),
+    )
+    monkeypatch.setattr(
+        products_router.media_storage,
+        "store_public_object",
+        lambda key, contents, mime_type, checksum: saved_uploads.append((key, contents, mime_type, checksum)),
+    )
+    monkeypatch.setattr(products_router.media_storage, "delete_staged_object", deleted_uploads.append)
+    monkeypatch.setattr(products_router.media_storage, "delete_public_object", deleted_assets.append)
+
+    intent = client.post(
+        "/api/products/images",
+        json={"mimeType": "image/png", "sizeBytes": len(png_bytes())},
+        headers=admin_headers,
+    )
+    assert intent.status_code == 201
+    upload_id = intent.get_json()["uploadId"]
+    assert intent.get_json()["uploadUrl"] == "https://upload.example.test/"
+    assert staged["key"] == f"staging/{upload_id}"
+
+    completed = client.post(
+        f"/api/products/images/{upload_id}/complete",
+        json={},
+        headers=admin_headers,
+    )
+    assert completed.status_code == 200
+    image_url = completed.get_json()["image"]
+    assert image_url.startswith("https://cdn.example.test/products/")
+    assert completed.get_json()["width"] == 1
+    assert len(saved_uploads) == 1
+    assert deleted_uploads == [staged["key"]]
+
+    product_response = client.post(
+        "/api/products",
+        json=product(id="s3-product", image=image_url),
+        headers=admin_headers,
+    )
+    assert product_response.status_code == 201
+    assert product_response.get_json()["image"] == image_url
+
+    repeated = client.post(
+        f"/api/products/images/{upload_id}/complete",
+        json={},
+        headers=admin_headers,
+    )
+    assert repeated.status_code == 200
+    assert len(saved_uploads) == 1
+
+    removed = client.delete("/api/products/s3-product", headers=admin_headers)
+    assert removed.status_code == 204
+    assert deleted_assets == [saved_uploads[0][0]]
+
+
 def test_image_magic_byte_detector_supports_all_formats():
     webp = b"RIFF" + (12).to_bytes(4, "little") + b"WEBPVP8 " + (0).to_bytes(4, "little")
     gif = b"GIF89a" + b"\0" * 8 + b";"

@@ -347,10 +347,51 @@ export const api = {
     }),
 
   /** @param {File} file @returns {Promise<{image: string}>} */
-  uploadProductImage: (file) => {
-    const body = new FormData();
-    body.append("image", file);
-    return request("/api/products/images", { method: "POST", admin: true, body });
+  uploadProductImage: async (file) => {
+    const config = await request("/api/products/images/config", { admin: true });
+    if (config.provider !== "s3") {
+      const body = new FormData();
+      body.append("image", file);
+      return request("/api/products/images", { method: "POST", admin: true, body });
+    }
+
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const mimeType = file.type || ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" })[extension];
+    const intent = await request("/api/products/images", {
+      method: "POST",
+      admin: true,
+      body: JSON.stringify({ mimeType, sizeBytes: file.size }),
+    });
+    const form = new FormData();
+    Object.entries(intent.fields).forEach(([name, value]) => form.append(name, value));
+    form.append("file", file);
+
+    let response;
+    try {
+      response = await fetch(intent.uploadUrl, {
+        method: "POST",
+        body: form,
+        credentials: "omit",
+      });
+    } catch {
+      throw new ApiError({
+        status: 0,
+        code: "storage_upload_failed",
+        message: "Could not reach image storage. Please try again.",
+      });
+    }
+    if (!response.ok) {
+      throw new ApiError({
+        status: response.status,
+        code: "storage_upload_failed",
+        message: "Image upload failed. Please choose the image again.",
+      });
+    }
+    return request(`/api/products/images/${encodeURIComponent(intent.uploadId)}/complete`, {
+      method: "POST",
+      admin: true,
+      body: JSON.stringify({}),
+    });
   },
 
   /** @param {File} file @returns {Promise<{image: string}>} */

@@ -352,6 +352,12 @@ def list_products():
         return jsonify([product_dict(db, record) for record in records])
 
 
+@products_bp.get("/images/config")
+@require_admin
+def image_upload_config():
+    return jsonify(provider=MEDIA_STORAGE_PROVIDER, maxBytes=MAX_IMAGE_BYTES)
+
+
 @products_bp.post("/images")
 @require_admin
 def upload_image():
