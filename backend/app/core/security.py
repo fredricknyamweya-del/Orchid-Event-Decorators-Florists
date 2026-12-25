@@ -19,6 +19,7 @@ def create_access_token(email: str) -> str:
 	return jwt.encode(
 		{
 			"sub": email,
+			"jti": secrets.token_urlsafe(32),
 			"iat": issued_at,
 			"exp": issued_at + TOKEN_LIFETIME,
 		},
@@ -46,6 +47,19 @@ def create_csrf_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+def revoke_access_token(token: str) -> None:
+	payload = decode_access_token(token)
+	from app.core.database import SessionLocal
+	from app.models.identity import RevokedToken
+
+	with SessionLocal() as db:
+		db.add(RevokedToken(
+			jti=payload["jti"],
+			expires_at=datetime.fromtimestamp(payload["exp"], UTC),
+		))
+		db.commit()
+
+
 def require_admin(view: F) -> F:
 	@wraps(view)
 	def wrapped(*args, **kwargs):
@@ -70,6 +84,15 @@ def require_admin(view: F) -> F:
 				subject.encode("utf-8"), ADMIN_EMAIL.encode("utf-8")
 			):
 				raise jwt.InvalidTokenError("Invalid token subject")
+			jti = payload.get("jti")
+			if not isinstance(jti, str) or not jti:
+				raise jwt.InvalidTokenError("Invalid token identifier")
+			from sqlalchemy import select
+			from app.core.database import SessionLocal
+			from app.models.identity import RevokedToken
+			with SessionLocal() as db:
+				if db.scalar(select(RevokedToken.id).where(RevokedToken.jti == jti)):
+					return jsonify(detail="Session expired. Sign in again."), 401
 		except jwt.InvalidTokenError:
 			return jsonify(detail="Session expired. Sign in again."), 401
 

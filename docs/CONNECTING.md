@@ -79,11 +79,10 @@ Set these values for a real local backend run:
 ```dotenv
 VITE_API_URL=http://localhost:8000
 VITE_WHATSAPP_NUMBER=254726794785
-VITE_DEMO_AUTH=false
 VITE_SITE_URL=http://localhost:5173
 ```
 
-`VITE_WHATSAPP_NUMBER` should contain international digits only. `VITE_API_URL` defaults to `http://localhost:8000`; an empty value means API and upload paths are same-origin. `VITE_DEMO_AUTH=false` disables local demo sign-in and is required for every real run. `VITE_SITE_URL` is used for canonical/social URLs and must be set for a production build.
+`VITE_WHATSAPP_NUMBER` should contain international digits only. `VITE_API_URL` defaults to `http://localhost:8000`; an empty value means API and upload paths are same-origin. Real cookie-backed authentication is the default. `VITE_DEMO_AUTH=true` explicitly enables read-only preview sign-in in development only. `VITE_SITE_URL` is used for canonical/social URLs and must be set for a production build.
 
 Install the existing frontend dependencies and start Vite:
 
@@ -100,7 +99,7 @@ If you prefer an empty `VITE_API_URL` locally, uncomment the `/api` and `/upload
 
 ## Admin Credentials and API Flow
 
-The login form sends `POST /api/auth/login` with `{email,password}`. A successful response contains `access_token` and `token_type: "bearer"`; the token is kept in `sessionStorage` as `orchid-admin-token`. Admin page loads verify it with `GET /api/auth/me`. Catalogue writes and image uploads use the bearer token. A 401 clears the session and returns the browser to `/admin/login`.
+The login form sends `POST /api/auth/login` with `{email,password}`. A successful response sets an `HttpOnly`, `SameSite` session cookie and returns a separate CSRF token. The session token is never returned in JSON or stored in browser storage. Admin page loads verify the cookie with `GET /api/auth/me`, which also restores the CSRF token after a reload; catalogue writes and image uploads send it in `X-CSRF-Token`. Logout revokes the session and expires both cookies. A 401 returns the browser to `/admin/login`.
 
 The API's product object has exactly these fields: `id`, `name`, `category`, `price`, `image`, `description`, and `includes`. IDs are lowercase slugs, `images` is reserved, categories are `bouquet` or `package`, prices are whole KES values, and `includes` is null or up to 12 strings. Product validation errors return 422 with field details. Image upload uses multipart field `image`, accepts valid JPEG/PNG/WebP/GIF content up to 5 MB, and returns a backend-served `/uploads/<filename>` path.
 

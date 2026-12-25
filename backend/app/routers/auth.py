@@ -16,6 +16,7 @@ from app.core.security import (
     create_access_token,
     create_csrf_token,
     require_admin,
+    revoke_access_token,
 )
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -74,6 +75,7 @@ def login():
 @auth_bp.post("/logout")
 @require_admin
 def logout():
+    revoke_access_token(request.cookies[ADMIN_SESSION_COOKIE])
     response = make_response(jsonify(ok=True))
     response.set_cookie(
         ADMIN_SESSION_COOKIE,
@@ -101,4 +103,18 @@ def logout():
 @auth_bp.get("/me")
 @require_admin
 def current_admin():
-    return jsonify(email=ADMIN_EMAIL)
+    csrf_token = request.cookies.get(CSRF_COOKIE_NAME)
+    if not csrf_token:
+        csrf_token = create_csrf_token()
+        response = make_response(jsonify(email=ADMIN_EMAIL, csrf_token=csrf_token))
+        response.set_cookie(
+            CSRF_COOKIE_NAME,
+            csrf_token,
+            httponly=False,
+            secure=COOKIE_SECURE,
+            samesite=COOKIE_SAMESITE,
+            max_age=8 * 60 * 60,
+            path="/",
+        )
+        return response
+    return jsonify(email=ADMIN_EMAIL, csrf_token=csrf_token)

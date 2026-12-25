@@ -72,6 +72,16 @@ def test_required_config_fails_fast(monkeypatch, setting, value, message):
         create_app()
 
 
+def test_production_requires_secure_session_cookies(monkeypatch):
+    monkeypatch.setattr(config, "ENVIRONMENT", "production")
+    monkeypatch.setattr(config, "SECRET_KEY", "s" * 48)
+    monkeypatch.setattr(config, "ADMIN_EMAIL", "admin@example.test")
+    monkeypatch.setattr(config, "ADMIN_PASSWORD_HASH", "configured-hash")
+    monkeypatch.setattr(config, "COOKIE_SECURE", False)
+    with pytest.raises(RuntimeError, match="COOKIE_SECURE must be true"):
+        create_app()
+
+
 def test_health_and_unknown_route_error_shape(client):
     response = client.get("/health")
     assert response.status_code == 200
@@ -315,27 +325,36 @@ def test_login_is_case_insensitive_and_sets_cookie_auth(client):
     assert body["ok"] is True
     assert isinstance(body["csrf_token"], str)
     assert body["csrf_token"]
+    assert "access_token" not in body
     set_cookie_headers = "\n".join(response.headers.getlist("Set-Cookie"))
     assert "orchid_csrf" in set_cookie_headers
     assert "orchid_admin_session" in response.headers.get("Set-Cookie", "")
     assert "HttpOnly" in response.headers.get("Set-Cookie", "")
+    assert "SameSite=Lax" in response.headers.get("Set-Cookie", "")
+    assert "Path=/" in response.headers.get("Set-Cookie", "")
     current_admin = client.get(
         "/api/auth/me",
     )
     assert current_admin.status_code == 200
-    assert current_admin.get_json() == {"email": ADMIN_EMAIL}
+    assert current_admin.get_json() == {
+        "email": ADMIN_EMAIL,
+        "csrf_token": body["csrf_token"],
+    }
     assert current_admin.headers["Cache-Control"] == "no-store"
 
     cookie_admin = client.get("/api/auth/me")
     assert cookie_admin.status_code == 200
     assert cookie_admin.get_json() == {"email": ADMIN_EMAIL}
 
+    old_session_cookie = client.get_cookie("orchid_admin_session").value
     logout = client.post(
         "/api/auth/logout",
         headers={"X-CSRF-Token": body["csrf_token"]},
     )
     assert logout.status_code == 200
     assert "Max-Age=0" in logout.headers.get("Set-Cookie", "")
+    assert_error(client.get("/api/auth/me"), 401, "unauthorized")
+    client.set_cookie("orchid_admin_session", old_session_cookie)
     assert_error(client.get("/api/auth/me"), 401, "unauthorized")
 
 

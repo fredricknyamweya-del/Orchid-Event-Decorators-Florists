@@ -15,7 +15,7 @@ A React storefront and Flask catalogue for a Nairobi florist. Customers browse b
 - Flask REST product and image APIs backed by SQLAlchemy
 - SQLite defaults for local development and PostgreSQL support through `DATABASE_URL`
 
-In development, client-side demo admin mode is enabled unless `VITE_DEMO_AUTH=false`. It accepts a valid email address and a non-empty password without verifying credentials, shows a preview-only catalogue, and cannot be used in production. Set `VITE_DEMO_AUTH=false` for any real backend-authenticated run.
+Admin authentication uses an `HttpOnly` session cookie; the session token is never exposed to JavaScript or browser storage. Development preview mode is disabled by default and can be explicitly enabled with `VITE_DEMO_AUTH=true`; it accepts any valid email and non-empty password, is read-only, and is unavailable in production.
 
 For environment setup, startup order, CORS, uploads, admin credentials and troubleshooting, see [docs/CONNECTING.md](docs/CONNECTING.md).
 

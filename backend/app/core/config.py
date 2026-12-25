@@ -76,3 +76,5 @@ def validate_config() -> None:
         raise RuntimeError(f"Missing required environment variable(s): {names}.")
     if len(SECRET_KEY) < 32:
         raise RuntimeError("SECRET_KEY must be at least 32 characters long.")
+    if not COOKIE_SECURE:
+        raise RuntimeError("COOKIE_SECURE must be true in production.")

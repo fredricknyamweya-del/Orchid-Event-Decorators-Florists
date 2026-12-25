@@ -6,8 +6,7 @@ const API_BASE_URL = (
     : String(configuredApiUrl).trim().replace(/\/+$/, "")
 );
 let csrfToken = null;
-const DEMO_TOKEN_PREFIX = "orchid-demo:";
-const DEMO_AUTH_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_AUTH !== "false";
+const DEMO_AUTH_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_AUTH === "true";
 const REQUEST_TIMEOUT_MS = 15000;
 const SESSION_EXPIRED_EVENT = "orchid-admin-session-expired";
 
@@ -217,7 +216,7 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  /** @param {string} email @param {string} password @returns {Promise<{access_token: string, token_type?: string}>} */
+  /** @returns {Promise<{ok: boolean}>} */
   logout: async () => {
     const result = await request("/api/auth/logout", { method: "POST", admin: true });
     csrfToken = null;
@@ -230,9 +229,7 @@ export const api = {
       if (!normalizedEmail || !password) {
         throw new Error("Enter your email address and password to sign in.");
       }
-      return {
-        access_token: `${DEMO_TOKEN_PREFIX}${encodeURIComponent(normalizedEmail)}`,
-      };
+      return { ok: true, demo: true };
     }
     const result = await request("/api/auth/login", {
       method: "POST",
@@ -243,11 +240,13 @@ export const api = {
   },
 
   /** @param {RequestInit & {signal?: AbortSignal}} [options] @returns {Promise<{email: string}>} */
-  currentAdmin: (options) => {
+  currentAdmin: async (options) => {
     if (DEMO_AUTH_ENABLED) {
       return Promise.resolve({ email: "preview-admin@orchid.local" });
     }
-    return request("/api/auth/me", { ...options, admin: true });
+    const result = await request("/api/auth/me", { ...options, admin: true });
+    csrfToken = result.csrf_token || null;
+    return result;
   },
 
   /** @param {RequestInit & {signal?: AbortSignal}} [options] @returns {Promise<Array<any>>} */
@@ -372,7 +371,6 @@ export const api = {
 export {
   API_BASE_URL,
   DEMO_AUTH_ENABLED,
-  DEMO_TOKEN_PREFIX,
   SESSION_EXPIRED_EVENT,
 };
 

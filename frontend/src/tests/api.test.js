@@ -71,6 +71,19 @@ describe("api", () => {
     expect(fetchMock.mock.calls[0][1].credentials).toBe("include");
   });
 
+  it("restores the CSRF header from the authenticated session after a reload", async () => {
+    const { api } = await loadApi();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      response(200, { email: "admin@example.com", csrf_token: "restored-csrf" }),
+    ));
+    await api.currentAdmin();
+
+    const fetchMock = vi.fn().mockResolvedValue(response(201, { id: "sample" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await api.createProduct({ id: "sample" });
+    expect(fetchMock.mock.calls[0][1].headers.get("X-CSRF-Token")).toBe("restored-csrf");
+  });
+
   it("uses cookie auth and CSRF headers for admin CRUD requests", async () => {
     const { api } = await loadApi();
     const loginMock = vi.fn().mockResolvedValue(response(200, { ok: true, csrf_token: "csrf-value" }));
@@ -174,11 +187,11 @@ describe("api", () => {
     }
   });
 
-  it("does not send demo tokens and resolves demo identity only in development", async () => {
+  it("keeps demo mode opt-in and resolves a demo identity only in development", async () => {
     const { api } = await loadApi({ demoAuth: "true", dev: true });
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const { access_token: token } = await api.login("Admin@orchid.co.ke", "demo");
+    await expect(api.login("Admin@orchid.co.ke", "demo")).resolves.toEqual({ ok: true, demo: true });
     await expect(api.getMe()).resolves.toEqual({ email: "preview-admin@orchid.local" });
     expect(fetchMock).not.toHaveBeenCalled();
 
