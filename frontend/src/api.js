@@ -360,12 +360,7 @@ export const api = {
   health: () => request("/health", { method: "GET" }),
 
   /** @param {RequestInit & {signal?: AbortSignal}} [options] @returns {Promise<{email: string}>} */
-  getMe: (options) => {
-    if (DEMO_AUTH_ENABLED) {
-      return Promise.resolve({ email: "preview-admin@orchid.local" });
-    }
-    return request("/api/auth/me", { ...options, admin: true });
-  },
+  getMe: (options) => api.currentAdmin(options),
 };
 
 export {

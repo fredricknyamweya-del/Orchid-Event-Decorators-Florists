@@ -11,15 +11,9 @@ The frontend reads `VITE_API_URL` and defaults to `http://localhost:8000`. Do no
 
 ## Authentication
 
-Protected endpoints require a bearer token:
+Protected endpoints use the `orchid_admin_session` cookie. The browser sends it automatically with `credentials: "include"`; the cookie is `HttpOnly`, so JavaScript cannot read the session token. Mutating admin requests also require `X-CSRF-Token`, matched against the `orchid_csrf` cookie.
 
-```http
-Authorization: Bearer <access_token>
-```
-
-The frontend stores the token in `sessionStorage` under `orchid-admin-token`. The demo authentication mode does not call the backend and must remain disabled in production.
-
-Set `VITE_DEMO_AUTH=false` in the frontend environment to use the API-backed login.
+The frontend does not store the session token in local or session storage. Login returns a separate CSRF token for the current page; `GET /api/auth/me` restores it after reload. Demo authentication is opt-in with `VITE_DEMO_AUTH=true` in development only and is disabled in production.
 The configured admin email is compared case-insensitively. Login is limited to five attempts per client IP per minute; a blocked request returns `429` and `Retry-After`.
 
 ## Health
@@ -40,7 +34,7 @@ Response: `200 OK`
 
 ### `POST /api/auth/login`
 
-Authenticates the one configured admin account and returns an HS256 JWT valid for eight hours.
+Authenticates the one configured admin account and sets an eight-hour `HttpOnly` session cookie containing a signed JWT. The JWT is not returned in JSON.
 
 Request:
 
@@ -59,9 +53,11 @@ Response: `200 OK`
 
 ```json
 {
-  "access_token": "<jwt>",
-  "token_type": "bearer"
+  "ok": true,
+  "csrf_token": "<csrf-token>"
 }
+
+Response headers also set `orchid_admin_session` (`HttpOnly`) and `orchid_csrf` (readable by the browser for the double-submit CSRF pattern), both with `Path=/` and configured `SameSite`/`Secure` attributes.
 ```
 
 Errors:
@@ -74,7 +70,7 @@ Errors:
 
 ### `GET /api/auth/me`
 
-Returns the authenticated admin subject.
+Returns the authenticated admin identity and restores the CSRF value used for protected writes.
 
 Authentication: required.
 
@@ -82,7 +78,8 @@ Response: `200 OK`
 
 ```json
 {
-  "email": "admin@example.com"
+  "email": "admin@example.com",
+  "csrf_token": "<csrf-token>"
 }
 ```
 
@@ -90,7 +87,11 @@ Errors:
 
 | Status | Meaning |
 | --- | --- |
-| `401` | Missing, malformed, expired, or invalid bearer token |
+| `401` | Missing, malformed, expired, revoked, or invalid session cookie |
+
+### `POST /api/auth/logout`
+
+Requires an authenticated session cookie and matching `X-CSRF-Token`. Revokes the session server-side and expires both auth and CSRF cookies.
 
 ## Products
 
@@ -388,14 +389,17 @@ curl http://localhost:8000/api/products
 
 curl -X POST http://localhost:8000/api/auth/login \
   -H 'Content-Type: application/json' \
+  -c /tmp/orchid-cookies.txt -b /tmp/orchid-cookies.txt \
   -d '{"email":"admin@example.com","password":"your-password"}'
 
 curl -X POST http://localhost:8000/api/products/images \
-  -H 'Authorization: Bearer <access_token>' \
+  -b /tmp/orchid-cookies.txt \
+  -H 'X-CSRF-Token: <csrf_token-from-login-response>' \
   -F 'image=@/absolute/path/to/image.jpg'
 
 curl -X POST http://localhost:8000/api/products \
-  -H 'Authorization: Bearer <access_token>' \
+  -b /tmp/orchid-cookies.txt \
+  -H 'X-CSRF-Token: <csrf_token-from-login-response>' \
   -H 'Content-Type: application/json' \
   -d '{"id":"sample-bouquet","name":"Sample Bouquet","category":"bouquet","price":4000,"image":"/uploads/example.jpg","description":"A sample bouquet.","includes":null}'
 ```

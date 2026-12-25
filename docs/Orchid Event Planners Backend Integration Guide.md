@@ -78,18 +78,17 @@ In production Flask can serve `frontend/dist` with a single-page fallback, so di
 
 ## 4. Authentication flow
 
-Admin access uses one account defined in environment variables and a short-lived bearer token.
+Admin access uses one account defined in environment variables and a short-lived signed session cookie. The session JWT is `HttpOnly` and is never exposed to JavaScript or browser storage. Older bearer-token examples in this guide are superseded by this cookie contract and `docs/API.md`.
 
-1. The admin opens `/admin` or `/admin/login`. Without `orchid-admin-token` in sessionStorage, the login form appears.
+1. The admin opens `/admin` or `/admin/login`. The frontend checks the `HttpOnly` session cookie with `GET /api/auth/me`.
 2. The frontend sends `POST /api/auth/login` with the email and password.
-3. The backend compares the email with `ADMIN_EMAIL` and the password with `ADMIN_PASSWORD_HASH` (bcrypt). On success it returns an HS256 token signed with `SECRET_KEY`, valid for 8 hours.
-4. The frontend keeps the token in sessionStorage under `orchid-admin-token` and opens the catalogue manager.
-5. Every product change sends `Authorization: Bearer <access_token>`.
-6. `GET /api/auth/me` returns the signed-in admin email.
-7. Any `401` response clears the stored token and sends the admin to `/admin/login`.
-8. Closing the browser tab ends the session. There is no refresh token and no logout endpoint. **Confirm.**
+3. The backend compares the email with `ADMIN_EMAIL` and the password with `ADMIN_PASSWORD_HASH` (bcrypt). On success it sets an eight-hour `HttpOnly` session cookie and a separate CSRF cookie.
+4. The browser sends the session cookie automatically. The frontend keeps only the CSRF token in memory and sends it as `X-CSRF-Token` on protected writes.
+5. `GET /api/auth/me` verifies the session and restores the CSRF value after reload.
+6. `POST /api/auth/logout` revokes the session server-side and expires both cookies.
+7. Any `401` response returns the admin to `/admin/login`.
 
-**Demo mode is on by default.** When `VITE_DEMO_AUTH` is not set to `false`, the frontend accepts any valid email address and any non-empty password, stores a token that starts with `orchid-demo:` and never calls the backend. The backend does not accept that token, so product changes fail with 401. Every production build must set `VITE_DEMO_AUTH=false`.
+**Demo mode is off by default.** `VITE_DEMO_AUTH=true` explicitly enables read-only preview sign-in in development; production builds always use the backend.
 
 **Creating the admin account:** generate a bcrypt hash of the chosen password with `backend/scripts/hash_password.py`, then set `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` and a long random `SECRET_KEY` in the root `.env.example` copy. There is no sign-up and no password reset; changing the password means generating a new hash.
 
@@ -100,32 +99,33 @@ POST /api/auth/login
 { "email": "admin@example.com", "password": "<password>" }
 
 200 OK
-{ "access_token": "<jwt>", "token_type": "bearer" }
+{ "ok": true, "csrf_token": "<csrf-token>" }
+Set-Cookie: orchid_admin_session=<signed-jwt>; HttpOnly; SameSite=Lax; Path=/
 ```
 
 Sign-in check:
 
 ```json
-GET /api/auth/me   (Authorization: Bearer <jwt>)
+GET /api/auth/me   (Cookie: orchid_admin_session=<signed-jwt>)
 
 200 OK
-{ "email": "admin@example.com" }
+{ "email": "admin@example.com", "csrf_token": "<csrf-token>" }
 ```
 
 ## 5. API contracts
 
-Base URL: `VITE_API_URL`, or `http://localhost:8000` in development. Routes marked Bearer need `Authorization: Bearer <access_token>`.
+Base URL: `VITE_API_URL`, or `http://localhost:8000` in development. Protected routes use the session cookie; admin writes also require `X-CSRF-Token`.
 
 | Method | Path | Auth | Request body | Success response |
 | --- | --- | --- | --- | --- |
 | GET | `/health` | No | none | `200 { "status": "ok" }` |
-| POST | `/api/auth/login` | No | `{ email, password }` | `200 { access_token, token_type }` |
-| GET | `/api/auth/me` | Bearer | none | `200 { email }` |
+| POST | `/api/auth/login` | No | `{ email, password }` | `200 { ok, csrf_token }` plus cookies |
+| GET | `/api/auth/me` | Session cookie | none | `200 { email, csrf_token }` |
 | GET | `/api/products` | No | none | `200`, array of ProductRead |
-| POST | `/api/products` | Bearer | ProductInput | `201`, ProductRead |
-| PUT | `/api/products/{product_id}` | Bearer | ProductInput | `200`, ProductRead |
-| DELETE | `/api/products/{product_id}` | Bearer | none | `204` |
-| POST | `/api/products/images` | Bearer | multipart form, field `image` | `{ "image": "/uploads/<filename>" }` |
+| POST | `/api/products` | Session + CSRF | ProductInput | `201`, ProductRead |
+| PUT | `/api/products/{product_id}` | Session + CSRF | ProductInput | `200`, ProductRead |
+| DELETE | `/api/products/{product_id}` | Session + CSRF | none | `204` |
+| POST | `/api/products/images` | Session + CSRF | multipart form, field `image` | `{ "image": "/uploads/<filename>" }` |
 
 ProductInput and ProductRead have the same shape:
 
@@ -224,7 +224,8 @@ The storefront works without the API: it shows fallback data from static files a
 | `frontend/src/data/business.js` | Code | Business facts and the default WhatsApp number |
 | `orchid-florist-cart` | localStorage | `{ "items": [...] }` |
 | `orchid-theme` | localStorage | `light` or `dark` |
-| `orchid-admin-token` | sessionStorage | Backend token, or a token starting `orchid-demo:` in demo mode |
+| `orchid_admin_session` | HttpOnly cookie | Signed, revocable admin session; inaccessible to JavaScript; eight-hour lifetime |
+| `orchid_csrf` | Cookie | Double-submit CSRF value; sent in `X-CSRF-Token` for protected writes |
 
 - Product `category` values are exactly `bouquet` and `package`.
 - WhatsApp messages (product, cart, inquiry, review) are built in the browser and URL-encoded. Delivery fees are not calculated or stored anywhere; they are confirmed in the WhatsApp conversation.
@@ -258,7 +259,7 @@ The larger design (customers, inquiries, reviews, delivery areas, site content, 
 - **API server:** run Flask behind a production WSGI server such as Gunicorn, over HTTPS.
 - **Database:** use managed PostgreSQL and set `DATABASE_URL`.
 - **Uploads:** `UPLOAD_DIR` must be on persistent storage. Many hosts wipe local disks on every deploy, which would delete every product image.
-- **Frontend variables:** set `VITE_API_URL` to the public API address and `VITE_DEMO_AUTH=false`.
+- **Frontend variables:** set `VITE_API_URL` to the public API address. Backend auth is the default; demo mode is an explicit development-only opt-in.
 - **CORS:** set `FRONTEND_ORIGIN` to the exact public frontend origin. If Flask serves the frontend too, the origin is the same site.
 - **Secrets:** keep `SECRET_KEY`, `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` in the host's environment settings, never in the repository.
 - **Checks before each release:** `pytest`, `ruff check .`, `npm test`, `npm run lint` and `npm run build` should pass.
@@ -268,8 +269,8 @@ The larger design (customers, inquiries, reviews, delivery areas, site content, 
 
 Ordered by importance.
 
-1. **Demo login is the default.** A production build without `VITE_DEMO_AUTH=false` shows an admin screen that accepts any email and password. Set the variable in every deploy and add a release check for it.
-2. **Token in sessionStorage.** Any script injected into the page can read the admin token. Keep tokens short-lived (8 hours today), render product text as plain text only, and add a strict Content-Security-Policy. An HttpOnly cookie is the stronger option later.
+1. **Demo login is opt-in.** `VITE_DEMO_AUTH=true` enables preview mode only in development; production builds always use the backend.
+2. **Session token is HttpOnly.** JavaScript cannot read the admin session cookie. Keep a strict Content-Security-Policy because XSS can still perform requests from the page; the separate CSRF value exists only in memory and the CSRF cookie.
 3. **No login throttling is documented.** Limit login attempts (for example 5 per minute per IP), return the same error for a wrong email or password, and compare in constant time.
 4. **Weak secrets break everything.** Use a random `SECRET_KEY` of at least 32 bytes and never reuse it between environments.
 5. **Product id rules.** Reject the reserved id `images`, return `409` for a duplicate id, and do not allow the id to change on update because it is the primary key.

@@ -189,7 +189,7 @@ Expected results:
 - `/health` returns `{ "status": "ok" }`.
 - `/api/products` returns a JSON array.
 - `/admin` and `/admin/login` return the React application.
-- Product API operations require the correct admin bearer token.
+- Product API operations require the admin `HttpOnly` session cookie and CSRF header for writes.
 - Inquiries and orders appear in **Admin > Requests** after submission.
 - Pending reviews remain private until approved in **Admin > Reviews**.
 - Uploaded images load from `/uploads/<filename>`.

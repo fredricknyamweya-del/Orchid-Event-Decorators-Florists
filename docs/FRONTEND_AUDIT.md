@@ -1,5 +1,7 @@
 # FRONTEND_AUDIT
 
+> Historical audit snapshot. Its auth/storage findings predate the cookie-auth implementation and are not current. Use `docs/API.md` and `docs/CONNECTING.md` for the active `HttpOnly` session-cookie and CSRF contract.
+
 ## 1. STACK AND SCRIPTS
 
 | Item | Exact value |
