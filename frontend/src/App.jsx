@@ -55,6 +55,9 @@ const trackedSections = [
   "reviews",
 ];
 
+const ADMIN_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const ADMIN_SESSION_REFRESH_MS = 5 * 60 * 1000;
+
 function Storefront() {
   const activeSection = useActiveSection(trackedSections);
 
@@ -123,6 +126,64 @@ function AdminArea({ requireLogin = false }) {
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
   }, [navigate]);
+
+  useEffect(() => {
+    if (!authenticated || DEMO_AUTH_ENABLED) return undefined;
+
+    let lastActivityAt = Date.now();
+    let lastSessionRefreshAt = lastActivityAt;
+    let idleTimeout;
+    let expired = false;
+
+    function expireSession() {
+      if (expired) return;
+      expired = true;
+      void api.logout().catch(() => {});
+      setAuthenticated(false);
+      navigate("/admin/login", {
+        replace: true,
+        state: { message: "You were signed out after 15 minutes of inactivity." },
+      });
+    }
+
+    function scheduleIdleTimeout() {
+      window.clearTimeout(idleTimeout);
+      idleTimeout = window.setTimeout(expireSession, ADMIN_IDLE_TIMEOUT_MS);
+    }
+
+    function recordActivity() {
+      const now = Date.now();
+      if (now - lastActivityAt >= ADMIN_IDLE_TIMEOUT_MS) {
+        expireSession();
+        return;
+      }
+      if (now - lastActivityAt < 1000) return;
+
+      lastActivityAt = now;
+      scheduleIdleTimeout();
+      if (now - lastSessionRefreshAt >= ADMIN_SESSION_REFRESH_MS) {
+        lastSessionRefreshAt = now;
+        void api.currentAdmin().catch(() => {});
+      }
+    }
+
+    const activityEvents = ["pointerdown", "keydown", "mousemove", "scroll", "touchstart"];
+    activityEvents.forEach((eventName) => {
+      window.addEventListener(eventName, recordActivity, { passive: true });
+    });
+    document.addEventListener("visibilitychange", recordActivity);
+    window.addEventListener("focus", recordActivity);
+    scheduleIdleTimeout();
+
+    return () => {
+      window.clearTimeout(idleTimeout);
+      activityEvents.forEach((eventName) => {
+        window.removeEventListener(eventName, recordActivity);
+      });
+      document.removeEventListener("visibilitychange", recordActivity);
+      window.removeEventListener("focus", recordActivity);
+    };
+  }, [authenticated, navigate]);
 
   return (
     <>

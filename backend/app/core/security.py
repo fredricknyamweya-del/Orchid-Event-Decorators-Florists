@@ -6,20 +6,21 @@ from functools import wraps
 from typing import TypeVar
 
 import jwt
-from flask import jsonify, request
+from flask import jsonify, make_response, request
 
-from app.core.config import ADMIN_EMAIL, SECRET_KEY
+from app.core.config import ADMIN_EMAIL, COOKIE_SAMESITE, COOKIE_SECURE, SECRET_KEY
 
 F = TypeVar("F", bound=Callable)
-TOKEN_LIFETIME = timedelta(hours=8)
+TOKEN_LIFETIME = timedelta(minutes=15)
+SESSION_COOKIE_MAX_AGE = int(TOKEN_LIFETIME.total_seconds())
 
 
-def create_access_token(email: str) -> str:
+def create_access_token(email: str, *, jti: str | None = None) -> str:
 	issued_at = datetime.now(UTC)
 	return jwt.encode(
 		{
 			"sub": email,
-			"jti": secrets.token_urlsafe(32),
+			"jti": jti or secrets.token_urlsafe(32),
 			"iat": issued_at,
 			"exp": issued_at + TOKEN_LIFETIME,
 		},
@@ -96,6 +97,29 @@ def require_admin(view: F) -> F:
 		except jwt.InvalidTokenError:
 			return jsonify(detail="Session expired. Sign in again."), 401
 
-		return view(*args, **kwargs)
+		response = make_response(view(*args, **kwargs))
+		if response.status_code < 400 and request.endpoint != "auth.logout":
+			refreshed_token = create_access_token(subject, jti=jti)
+			response.set_cookie(
+				ADMIN_SESSION_COOKIE,
+				refreshed_token,
+				httponly=True,
+				secure=COOKIE_SECURE,
+				samesite=COOKIE_SAMESITE,
+				max_age=SESSION_COOKIE_MAX_AGE,
+				path="/",
+			)
+			csrf_token = request.cookies.get(CSRF_COOKIE_NAME)
+			if csrf_token:
+				response.set_cookie(
+					CSRF_COOKIE_NAME,
+					csrf_token,
+					httponly=False,
+					secure=COOKIE_SECURE,
+					samesite=COOKIE_SAMESITE,
+					max_age=SESSION_COOKIE_MAX_AGE,
+					path="/",
+				)
+		return response
 
 	return wrapped  # type: ignore[return-value]

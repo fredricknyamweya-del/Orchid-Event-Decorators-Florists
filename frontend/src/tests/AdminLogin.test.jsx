@@ -6,6 +6,7 @@ import App from "../App.jsx";
 
 const apiMocks = vi.hoisted(() => ({
   login: vi.fn(),
+  logout: vi.fn(),
   currentAdmin: vi.fn(),
   products: vi.fn(),
 }));
@@ -29,6 +30,7 @@ function renderAt(path = "/admin/login") {
 beforeEach(() => {
   window.sessionStorage.clear();
   apiMocks.login.mockReset();
+  apiMocks.logout.mockReset().mockResolvedValue({ ok: true });
   apiMocks.currentAdmin.mockReset().mockRejectedValue({ status: 401 });
   apiMocks.products.mockReset().mockResolvedValue([]);
 });
@@ -124,5 +126,23 @@ describe("admin login and session", () => {
     fireEvent.click(await screen.findByRole("button", { name: /sign out/i }));
     expect(await screen.findByRole("heading", { name: "Welcome back." })).toBeInTheDocument();
     expect(window.sessionStorage.length).toBe(0);
+  });
+
+  it("signs out an inactive admin after 15 minutes", async () => {
+    vi.useFakeTimers();
+    apiMocks.currentAdmin.mockResolvedValue({ email: "admin@example.com" });
+    renderAt("/admin");
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument();
+
+    act(() => vi.advanceTimersByTime(15 * 60 * 1000));
+
+    expect(await screen.findByRole("heading", { name: "Welcome back." })).toBeInTheDocument();
+    expect(apiMocks.logout).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

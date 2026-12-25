@@ -13,6 +13,7 @@ from app.core.rate_limit import login_rate_limit
 from app.core.security import (
     ADMIN_SESSION_COOKIE,
     CSRF_COOKIE_NAME,
+    SESSION_COOKIE_MAX_AGE,
     create_access_token,
     create_csrf_token,
     require_admin,
@@ -57,7 +58,7 @@ def login():
         httponly=True,
         secure=COOKIE_SECURE,
         samesite=COOKIE_SAMESITE,
-        max_age=8 * 60 * 60,
+        max_age=SESSION_COOKIE_MAX_AGE,
         path="/",
     )
     response.set_cookie(
@@ -66,7 +67,7 @@ def login():
         httponly=False,
         secure=COOKIE_SECURE,
         samesite=COOKIE_SAMESITE,
-        max_age=8 * 60 * 60,
+        max_age=SESSION_COOKIE_MAX_AGE,
         path="/",
     )
     return response
@@ -113,7 +114,7 @@ def current_admin():
             httponly=False,
             secure=COOKIE_SECURE,
             samesite=COOKIE_SAMESITE,
-            max_age=8 * 60 * 60,
+            max_age=SESSION_COOKIE_MAX_AGE,
             path="/",
         )
         return response

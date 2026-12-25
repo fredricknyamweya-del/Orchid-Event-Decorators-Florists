@@ -13,6 +13,7 @@ from sqlalchemy import select
 from app.core import config
 from app.core.database import SessionLocal
 from app.core.config import ADMIN_EMAIL, SECRET_KEY
+from app.core.security import SESSION_COOKIE_MAX_AGE, decode_access_token
 from app.main import create_app
 from app.models.business import DeliveryArea
 from app.routers.products import detect_image_extension
@@ -332,6 +333,10 @@ def test_login_is_case_insensitive_and_sets_cookie_auth(client):
     assert "HttpOnly" in response.headers.get("Set-Cookie", "")
     assert "SameSite=Lax" in response.headers.get("Set-Cookie", "")
     assert "Path=/" in response.headers.get("Set-Cookie", "")
+    assert f"Max-Age={SESSION_COOKIE_MAX_AGE}" in response.headers.get("Set-Cookie", "")
+    initial_token = client.get_cookie("orchid_admin_session").value
+    initial_claims = decode_access_token(initial_token)
+    assert initial_claims["exp"] - initial_claims["iat"] == SESSION_COOKIE_MAX_AGE
     current_admin = client.get(
         "/api/auth/me",
     )
@@ -341,6 +346,9 @@ def test_login_is_case_insensitive_and_sets_cookie_auth(client):
         "csrf_token": body["csrf_token"],
     }
     assert current_admin.headers["Cache-Control"] == "no-store"
+    assert f"Max-Age={SESSION_COOKIE_MAX_AGE}" in current_admin.headers.get("Set-Cookie", "")
+    refreshed_claims = decode_access_token(client.get_cookie("orchid_admin_session").value)
+    assert refreshed_claims["jti"] == initial_claims["jti"]
 
     cookie_admin = client.get("/api/auth/me")
     assert cookie_admin.status_code == 200
