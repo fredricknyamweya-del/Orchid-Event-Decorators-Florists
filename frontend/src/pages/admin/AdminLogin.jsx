@@ -7,6 +7,7 @@ function AdminLogin({ onSignedIn }) {
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(location.state?.message || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -61,10 +62,20 @@ function AdminLogin({ onSignedIn }) {
               Email address
               <input autoComplete="username" autoFocus onChange={(event) => setEmail(event.target.value)} placeholder="admin@example.com" required type="email" value={email} />
             </label>
-            <label>
-              Password
-              <input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required type="password" value={password} />
-            </label>
+            <div className="admin-password-field">
+              <label htmlFor="admin-password">Password</label>
+              <div className="admin-password-input">
+                <input id="admin-password" autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required type={showPassword ? "text" : "password"} value={password} />
+                <button
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  type="button"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
             {error && <p className="admin-alert" role="alert">{error}</p>}
             <button className="admin-primary-button" disabled={isSubmitting} type="submit">
               {isSubmitting ? "Signing in..." : "Sign in to dashboard"}

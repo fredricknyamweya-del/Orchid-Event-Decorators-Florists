@@ -787,6 +787,46 @@ a {
   font-size: 0.82rem;
 }
 
+.admin-password-field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.admin-password-field > label {
+  color: #38282a;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.admin-password-input {
+  position: relative;
+}
+
+.admin-password-input input {
+  padding-right: 4.5rem;
+}
+
+.admin-password-input button {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  min-width: 3.9rem;
+  min-height: 2.3rem;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #765d61;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.admin-password-input button:focus-visible {
+  outline: 2px solid rgb(150 101 108 / 45%);
+  outline-offset: 1px;
+}
+
 .admin-form input:focus,
 .admin-product-form input:focus,
 .admin-product-form select:focus,

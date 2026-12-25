@@ -39,6 +39,19 @@ afterEach(() => {
 });
 
 describe("admin login and session", () => {
+  it("allows the password to be shown and hidden", () => {
+    renderAt();
+    const password = screen.getByLabelText("Password");
+
+    expect(password).toHaveAttribute("type", "password");
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password).toHaveAttribute("type", "text");
+    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(password).toHaveAttribute("type", "password");
+  });
+
   it("validates email and password before calling the API", async () => {
     renderAt();
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "bad-address" } });
