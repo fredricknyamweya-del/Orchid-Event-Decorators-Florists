@@ -10,6 +10,7 @@ gunicorn = ">=23.0"
 sqlalchemy = ">=2.0"
 alembic = ">=1.13"
 psycopg = {version = ">=3.2", extras = ["binary"]}
+boto3 = ">=1.35,<2"
 pyjwt = ">=2.9"
 bcrypt = ">=4.2,<5"
 httpx = ">=0.27"

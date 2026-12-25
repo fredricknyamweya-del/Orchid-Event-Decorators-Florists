@@ -51,3 +51,21 @@ class MediaVariant(Base, TimestampMixin):
         CheckConstraint("size_bytes > 0", name="size"),
         UniqueConstraint("media_asset_id", "kind", name="uq_media_variants_asset_kind"),
     )
+
+
+class MediaUpload(Base, TimestampMixin):
+    __tablename__ = "media_uploads"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    storage_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    mime_type: Mapped[str] = mapped_column(Text, nullable=False)
+    requested_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
+    media_asset_id: Mapped[int | None] = mapped_column(big_int, ForeignKey("media_assets.id", ondelete="SET NULL", onupdate="NO ACTION"), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    __table_args__ = (
+        CheckConstraint("status IN ('pending','completed','failed','expired')", name="status"),
+        CheckConstraint("mime_type IN ('image/jpeg','image/png','image/webp','image/gif')", name="mime"),
+        CheckConstraint("requested_size_bytes BETWEEN 1 AND 5242880", name="size"),
+        Index("ix_media_uploads_status_expiry", "status", "expires_at"),
+    )

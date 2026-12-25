@@ -14,6 +14,16 @@ class BaseConfig:
     ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH", "")
     FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
     UPLOAD_DIR = os.getenv("UPLOAD_DIR") or "uploads"
+    MEDIA_STORAGE_PROVIDER = os.getenv(
+        "MEDIA_STORAGE_PROVIDER",
+        "s3" if os.getenv("FLASK_ENV", "development").lower() == "production" else "local",
+    ).lower()
+    S3_REGION = os.getenv("S3_REGION") or os.getenv("AWS_REGION") or "us-east-1"
+    S3_UPLOAD_BUCKET = os.getenv("S3_UPLOAD_BUCKET", "")
+    S3_ASSET_BUCKET = os.getenv("S3_ASSET_BUCKET", "")
+    S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL", "")
+    CDN_BASE_URL = os.getenv("CDN_BASE_URL", "").rstrip("/")
+    MEDIA_UPLOAD_TTL_SECONDS = int(os.getenv("MEDIA_UPLOAD_TTL_SECONDS", "300"))
     IP_HASH_KEY = os.getenv("IP_HASH_KEY", "")
     ORDER_ENCRYPTION_KEY = os.getenv("ORDER_ENCRYPTION_KEY", "")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -57,6 +67,13 @@ ADMIN_EMAIL = CONFIG.ADMIN_EMAIL
 ADMIN_PASSWORD_HASH = CONFIG.ADMIN_PASSWORD_HASH
 FRONTEND_ORIGIN = CONFIG.FRONTEND_ORIGIN
 UPLOAD_DIR = CONFIG.UPLOAD_DIR
+MEDIA_STORAGE_PROVIDER = BaseConfig.MEDIA_STORAGE_PROVIDER
+S3_REGION = BaseConfig.S3_REGION
+S3_UPLOAD_BUCKET = BaseConfig.S3_UPLOAD_BUCKET
+S3_ASSET_BUCKET = BaseConfig.S3_ASSET_BUCKET
+S3_ENDPOINT_URL = BaseConfig.S3_ENDPOINT_URL
+CDN_BASE_URL = BaseConfig.CDN_BASE_URL
+MEDIA_UPLOAD_TTL_SECONDS = BaseConfig.MEDIA_UPLOAD_TTL_SECONDS
 
 
 def validate_config() -> None:
@@ -78,3 +95,18 @@ def validate_config() -> None:
         raise RuntimeError("SECRET_KEY must be at least 32 characters long.")
     if not COOKIE_SECURE:
         raise RuntimeError("COOKIE_SECURE must be true in production.")
+    if MEDIA_STORAGE_PROVIDER != "s3":
+        raise RuntimeError("MEDIA_STORAGE_PROVIDER must be 's3' in production.")
+    if not S3_UPLOAD_BUCKET or not S3_ASSET_BUCKET:
+        raise RuntimeError("S3_UPLOAD_BUCKET and S3_ASSET_BUCKET are required for production media storage.")
+    if not CDN_BASE_URL.startswith("https://"):
+        raise RuntimeError("CDN_BASE_URL must be an HTTPS URL in production.")
+
+
+if MEDIA_STORAGE_PROVIDER not in {"local", "s3"}:
+    raise RuntimeError("MEDIA_STORAGE_PROVIDER must be 'local' or 's3'.")
+if MEDIA_UPLOAD_TTL_SECONDS < 60 or MEDIA_UPLOAD_TTL_SECONDS > 900:
+    raise RuntimeError("MEDIA_UPLOAD_TTL_SECONDS must be between 60 and 900.")
+if MEDIA_STORAGE_PROVIDER == "s3" and (not S3_UPLOAD_BUCKET or not S3_ASSET_BUCKET or not CDN_BASE_URL):
+    if ENVIRONMENT == "production":
+        raise RuntimeError("S3 upload bucket, asset bucket, and CDN base URL are required in production.")

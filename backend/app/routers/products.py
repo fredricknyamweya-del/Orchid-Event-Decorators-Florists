@@ -2,20 +2,26 @@ import hashlib
 import re
 import struct
 import zlib
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
 from flask import Blueprint, jsonify, request, url_for
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.config import UPLOAD_DIR
+from app.core.config import (
+    CDN_BASE_URL,
+    MEDIA_STORAGE_PROVIDER,
+    MEDIA_UPLOAD_TTL_SECONDS,
+    UPLOAD_DIR,
+)
 from app.core.database import SessionLocal
 from app.core.security import require_admin
 from app.models.catalogue import Product, PackageItem, ProductImage
-from app.models.media import MediaAsset
+from app.models.media import MediaAsset, MediaUpload
 from app.services.image_processing import InvalidImage, sanitize_image
+from app.services import media_storage
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -29,17 +35,22 @@ PRODUCT_FIELDS = {
     "description",
     "includes",
 }
+ALLOWED_IMAGE_MIME_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 
 
-def main_image(db, record: Product) -> str:
-    row = db.execute(
-        select(MediaAsset.storage_key)
+def image_asset(db, record: Product) -> MediaAsset | None:
+    return db.execute(
+        select(MediaAsset)
         .join(ProductImage, ProductImage.media_asset_id == MediaAsset.id)
         .where(ProductImage.product_id == record.id)
         .order_by(ProductImage.sort_order)
         .limit(1)
     ).scalar_one_or_none()
-    return row or ""
+
+
+def main_image(db, record: Product) -> str:
+    asset = image_asset(db, record)
+    return media_storage.public_image_url(asset.storage_key, asset.storage_provider) if asset else ""
 
 
 def package_names(db, record: Product) -> list[str] | None:
@@ -248,6 +259,22 @@ def image_dimensions(contents: bytes, extension: str) -> tuple[int, int]:
     return 1, 1
 
 
+def find_image_asset(db, image_url: str) -> MediaAsset | None:
+    asset = db.scalar(select(MediaAsset).where(MediaAsset.storage_key == image_url))
+    if asset or not CDN_BASE_URL or not image_url.startswith(f"{CDN_BASE_URL}/"):
+        return asset
+    storage_key = image_url[len(CDN_BASE_URL) + 1 :]
+    if not storage_key or ".." in storage_key.split("/"):
+        return None
+    return db.scalar(
+        select(MediaAsset).where(
+            MediaAsset.storage_provider == "s3",
+            MediaAsset.storage_key == storage_key,
+            MediaAsset.deleted_at.is_(None),
+        )
+    )
+
+
 def sync_product_relations(db, record: Product, product: dict) -> None:
     db.execute(ProductImage.__table__.delete().where(ProductImage.product_id == record.id))
     db.execute(PackageItem.__table__.delete().where(PackageItem.product_id == record.id))
@@ -258,7 +285,10 @@ def sync_product_relations(db, record: Product, product: dict) -> None:
             db.add(PackageItem(product_id=record.id, item_name=item_name, quantity=1, sort_order=sort_order))
 
     image_url = product["image"]
-    asset = db.scalar(select(MediaAsset).where(MediaAsset.storage_key == image_url))
+    asset = find_image_asset(db, image_url)
+    is_cdn_url = bool(CDN_BASE_URL and image_url.startswith(f"{CDN_BASE_URL}/"))
+    if is_cdn_url and asset is None:
+        raise ValueError("The uploaded image is no longer available.")
     if asset is None:
         candidate = Path(UPLOAD_DIR).resolve() / image_url.removeprefix("/uploads/")
         data = candidate.read_bytes() if candidate.is_file() else b""
@@ -277,28 +307,38 @@ def sync_product_relations(db, record: Product, product: dict) -> None:
 
 
 def remove_unreferenced_upload(db, image_url: str, excluded_product_id: str | None = None):
-    prefix = "/uploads/"
-    if not image_url.startswith(prefix):
+    asset = find_image_asset(db, image_url)
+    if asset is None:
+        if not image_url.startswith("/uploads/"):
+            return
+        upload_root = Path(UPLOAD_DIR).resolve()
+        candidate = (upload_root / image_url.removeprefix("/uploads/")).resolve()
+        try:
+            candidate.relative_to(upload_root)
+        except ValueError:
+            return
+        candidate.unlink(missing_ok=True)
         return
 
-    upload_root = Path(UPLOAD_DIR).resolve()
-    candidate = (upload_root / image_url[len(prefix) :]).resolve()
-    try:
-        candidate.relative_to(upload_root)
-    except ValueError:
-        return
-    if not candidate.is_file():
-        return
-
-    query = (
-        select(ProductImage.product_id)
-        .join(MediaAsset, MediaAsset.id == ProductImage.media_asset_id)
-        .where(MediaAsset.storage_key == image_url)
-    )
+    query = select(ProductImage.product_id).where(ProductImage.media_asset_id == asset.id)
     if excluded_product_id is not None:
         query = query.where(ProductImage.product_id != excluded_product_id)
     if db.scalar(query.limit(1)) is None:
-        candidate.unlink(missing_ok=True)
+        asset.deleted_at = datetime.now(UTC)
+        db.commit()
+        if asset.storage_provider == "local" and asset.storage_key.startswith("/uploads/"):
+            upload_root = Path(UPLOAD_DIR).resolve()
+            candidate = (upload_root / asset.storage_key.removeprefix("/uploads/")).resolve()
+            try:
+                candidate.relative_to(upload_root)
+            except ValueError:
+                return
+            candidate.unlink(missing_ok=True)
+        elif asset.storage_provider == "s3":
+            try:
+                media_storage.delete_public_object(asset.storage_key)
+            except Exception:
+                return
 
 
 @products_bp.get("")
@@ -315,6 +355,56 @@ def list_products():
 @products_bp.post("/images")
 @require_admin
 def upload_image():
+    if MEDIA_STORAGE_PROVIDER == "s3" and request.is_json:
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return jsonify(detail="A JSON upload request is required."), 422
+        mime_type = body.get("mimeType")
+        size_bytes = body.get("sizeBytes")
+        if mime_type not in ALLOWED_IMAGE_MIME_TYPES:
+            return jsonify(detail="Use a JPEG, PNG, WebP, or GIF image."), 415
+        if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or not 1 <= size_bytes <= MAX_IMAGE_BYTES:
+            return jsonify(detail="Images must be between 1 byte and 5 MB."), 413
+
+        now = datetime.now(UTC)
+        with SessionLocal() as db:
+            pending_count = db.scalar(
+                select(func.count(MediaUpload.id)).where(
+                    MediaUpload.status == "pending",
+                    MediaUpload.expires_at > now,
+                )
+            )
+            if pending_count >= 10:
+                return jsonify(detail="Too many uploads are pending. Please finish or retry them shortly."), 429
+
+            upload_id = str(uuid4())
+            storage_key = f"staging/{upload_id}"
+            try:
+                presigned = media_storage.create_upload_form(
+                    storage_key,
+                    mime_type,
+                    MAX_IMAGE_BYTES,
+                    MEDIA_UPLOAD_TTL_SECONDS,
+                )
+            except Exception:
+                return jsonify(detail="Image storage is temporarily unavailable."), 503
+            upload = MediaUpload(
+                id=upload_id,
+                storage_key=storage_key,
+                mime_type=mime_type,
+                requested_size_bytes=size_bytes,
+                status="pending",
+                expires_at=now + timedelta(seconds=MEDIA_UPLOAD_TTL_SECONDS),
+            )
+            db.add(upload)
+            db.commit()
+        return jsonify(
+            uploadId=upload_id,
+            uploadUrl=presigned["url"],
+            fields=presigned["fields"],
+            expiresIn=MEDIA_UPLOAD_TTL_SECONDS,
+        ), 201
+
     image = request.files.get("image")
     if image is None:
         return jsonify(detail="An image file is required."), 422
@@ -329,18 +419,205 @@ def upload_image():
     if len(contents) > MAX_IMAGE_BYTES:
         return jsonify(detail="Images must not exceed 5 MB after processing."), 413
 
+    checksum = hashlib.sha256(contents).hexdigest()
+    with SessionLocal() as db:
+        existing = db.scalar(
+            select(MediaAsset).where(
+                MediaAsset.checksum_sha256 == checksum,
+                MediaAsset.origin == "admin",
+                MediaAsset.deleted_at.is_(None),
+            )
+        )
+        if existing:
+            return jsonify(
+                image=media_storage.public_image_url(existing.storage_key, existing.storage_provider),
+                assetId=existing.id,
+                mimeType=existing.mime_type,
+                width=existing.width,
+                height=existing.height,
+            ), 201
+
     directory = Path(UPLOAD_DIR)
     directory.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid4().hex}{extension}"
-    (directory / filename).write_bytes(contents)
-    response = jsonify(
-        image=f"/uploads/{filename}",
-        mimeType=mime_type,
-        width=width,
-        height=height,
-    )
-    response.status_code = 201
-    return response
+    storage_key = f"/uploads/{filename}"
+    file_path = directory / filename
+    file_path.write_bytes(contents)
+    with SessionLocal() as db:
+        asset = MediaAsset(
+            storage_provider="local",
+            storage_key=storage_key,
+            checksum_sha256=checksum,
+            mime_type=mime_type,
+            size_bytes=len(contents),
+            width=width,
+            height=height,
+            origin="admin",
+        )
+        db.add(asset)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            file_path.unlink(missing_ok=True)
+            existing = db.scalar(
+                select(MediaAsset).where(
+                    MediaAsset.checksum_sha256 == checksum,
+                    MediaAsset.origin == "admin",
+                    MediaAsset.deleted_at.is_(None),
+                )
+            )
+            if existing is None:
+                raise
+            asset = existing
+        return jsonify(
+            image=media_storage.public_image_url(asset.storage_key, asset.storage_provider),
+            assetId=asset.id,
+            mimeType=asset.mime_type,
+            width=asset.width,
+            height=asset.height,
+        ), 201
+
+
+@products_bp.post("/images/<upload_id>/complete")
+@require_admin
+def complete_image_upload(upload_id: str):
+    staged_key = None
+    final_key = None
+    with SessionLocal() as db:
+        upload = db.scalar(
+            select(MediaUpload).where(MediaUpload.id == upload_id).with_for_update()
+        )
+        if upload is None:
+            return jsonify(detail="Upload not found."), 404
+        if upload.status == "completed" and upload.media_asset_id:
+            asset = db.get(MediaAsset, upload.media_asset_id)
+            if asset and asset.deleted_at is None:
+                return jsonify(
+                    image=media_storage.public_image_url(asset.storage_key, asset.storage_provider),
+                    assetId=asset.id,
+                    mimeType=asset.mime_type,
+                    width=asset.width,
+                    height=asset.height,
+                )
+        if upload.status != "pending":
+            return jsonify(detail="This upload is no longer available."), 410
+        now = datetime.now(UTC)
+        if upload.expires_at <= now:
+            upload.status = "expired"
+            staged_key = upload.storage_key
+            db.commit()
+            try:
+                media_storage.delete_staged_object(staged_key)
+            except Exception:
+                pass
+            return jsonify(detail="The upload expired. Please choose the image again."), 410
+
+        staged_key = upload.storage_key
+        try:
+            contents, staged_mime = media_storage.read_staged_object(staged_key, MAX_IMAGE_BYTES)
+        except media_storage.StorageObjectNotFound:
+            upload.status = "failed"
+            db.commit()
+            return jsonify(detail="The uploaded image was not found. Please try again."), 422
+        except Exception:
+            return jsonify(detail="Image storage is temporarily unavailable."), 503
+
+        if len(contents) > MAX_IMAGE_BYTES:
+            upload.status = "failed"
+            db.commit()
+            try:
+                media_storage.delete_staged_object(staged_key)
+            except Exception:
+                pass
+            return jsonify(detail="Images must not exceed 5 MB."), 413
+        if len(contents) != upload.requested_size_bytes or staged_mime != upload.mime_type:
+            upload.status = "failed"
+            db.commit()
+            try:
+                media_storage.delete_staged_object(staged_key)
+            except Exception:
+                pass
+            return jsonify(detail="The uploaded file did not match its upload request."), 422
+
+        try:
+            contents, extension, actual_mime, width, height = sanitize_image(contents)
+        except InvalidImage:
+            upload.status = "failed"
+            db.commit()
+            try:
+                media_storage.delete_staged_object(staged_key)
+            except Exception:
+                pass
+            return jsonify(detail="Use a valid JPEG, PNG, WebP, or GIF image."), 415
+        if actual_mime != upload.mime_type:
+            upload.status = "failed"
+            db.commit()
+            try:
+                media_storage.delete_staged_object(staged_key)
+            except Exception:
+                pass
+            return jsonify(detail="The file contents do not match the selected image type."), 415
+        if len(contents) > MAX_IMAGE_BYTES:
+            upload.status = "failed"
+            db.commit()
+            try:
+                media_storage.delete_staged_object(staged_key)
+            except Exception:
+                pass
+            return jsonify(detail="Images must not exceed 5 MB after processing."), 413
+
+        checksum = hashlib.sha256(contents).hexdigest()
+        asset = db.scalar(
+            select(MediaAsset).where(
+                MediaAsset.checksum_sha256 == checksum,
+                MediaAsset.origin == "admin",
+                MediaAsset.deleted_at.is_(None),
+            )
+        )
+        if asset is None:
+            final_key = f"products/{uuid4().hex}{extension}"
+            try:
+                media_storage.store_public_object(final_key, contents, actual_mime, checksum)
+            except Exception:
+                return jsonify(detail="Image storage is temporarily unavailable."), 503
+            asset = MediaAsset(
+                storage_provider="s3",
+                storage_key=final_key,
+                checksum_sha256=checksum,
+                mime_type=actual_mime,
+                size_bytes=len(contents),
+                width=width,
+                height=height,
+                origin="admin",
+            )
+            db.add(asset)
+            db.flush()
+        upload.status = "completed"
+        upload.media_asset_id = asset.id
+        upload.completed_at = now
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            if final_key:
+                try:
+                    media_storage.delete_public_object(final_key)
+                except Exception:
+                    pass
+            raise
+
+        try:
+            media_storage.delete_staged_object(staged_key)
+        except Exception:
+            pass
+        return jsonify(
+            image=media_storage.public_image_url(asset.storage_key, asset.storage_provider),
+            assetId=asset.id,
+            mimeType=asset.mime_type,
+            width=asset.width,
+            height=asset.height,
+        )
 
 
 @products_bp.post("")
