@@ -344,7 +344,10 @@ def test_login_is_case_insensitive_and_sets_cookie_auth(client):
 
     cookie_admin = client.get("/api/auth/me")
     assert cookie_admin.status_code == 200
-    assert cookie_admin.get_json() == {"email": ADMIN_EMAIL}
+    assert cookie_admin.get_json() == {
+        "email": ADMIN_EMAIL,
+        "csrf_token": body["csrf_token"],
+    }
 
     old_session_cookie = client.get_cookie("orchid_admin_session").value
     logout = client.post(
