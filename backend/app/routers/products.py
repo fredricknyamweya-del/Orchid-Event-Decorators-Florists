@@ -42,7 +42,7 @@ def image_asset(db, record: Product) -> MediaAsset | None:
     return db.execute(
         select(MediaAsset)
         .join(ProductImage, ProductImage.media_asset_id == MediaAsset.id)
-        .where(ProductImage.product_id == record.id)
+        .where(ProductImage.product_id == record.id, MediaAsset.deleted_at.is_(None))
         .order_by(ProductImage.sort_order)
         .limit(1)
     ).scalar_one_or_none()
@@ -260,7 +260,12 @@ def image_dimensions(contents: bytes, extension: str) -> tuple[int, int]:
 
 
 def find_image_asset(db, image_url: str) -> MediaAsset | None:
-    asset = db.scalar(select(MediaAsset).where(MediaAsset.storage_key == image_url))
+    asset = db.scalar(
+        select(MediaAsset).where(
+            MediaAsset.storage_key == image_url,
+            MediaAsset.deleted_at.is_(None),
+        )
+    )
     if asset or not CDN_BASE_URL or not image_url.startswith(f"{CDN_BASE_URL}/"):
         return asset
     storage_key = image_url[len(CDN_BASE_URL) + 1 :]
@@ -643,7 +648,11 @@ def create_product():
         )
         db.add(record)
         db.flush()
-        sync_product_relations(db, record, product)
+        try:
+            sync_product_relations(db, record, product)
+        except ValueError as error:
+            db.rollback()
+            return product_validation_error([{"field": "image", "message": str(error)}])
         try:
             db.commit()
         except IntegrityError:
@@ -677,7 +686,11 @@ def update_product(product_id: str):
         record.name = product["name"]
         record.description = product["description"]
         record.base_price_kes = product["price"]
-        sync_product_relations(db, record, product)
+        try:
+            sync_product_relations(db, record, product)
+        except ValueError as error:
+            db.rollback()
+            return product_validation_error([{"field": "image", "message": str(error)}])
         db.commit()
         db.refresh(record)
         current_image = main_image(db, record)

@@ -17,6 +17,7 @@ from werkzeug.exceptions import HTTPException
 from app.core.config import (
     ENVIRONMENT,
     FRONTEND_ORIGIN,
+    MEDIA_STORAGE_PROVIDER,
     UPLOAD_DIR,
     validate_config,
 )
@@ -167,18 +168,77 @@ def create_app() -> Flask:
 
     @app.cli.command("orphan-files")
     def orphan_files():
-        from sqlalchemy import select
-        from app.models.media import MediaAsset
+        from sqlalchemy import or_, select
+        from app.models.catalogue import ProductImage
+        from app.models.content import Client, PortfolioItemMedia, Service, SiteSection
+        from app.models.customers import InquiryMedia
+        from app.models.media import MediaAsset, MediaUpload
+        from app.models.seo import SeoMeta
+        now = datetime.now(UTC)
+        unattached_cutoff = now - timedelta(hours=24)
+        expired_cutoff = now - timedelta(days=7)
         try:
             with SessionLocal() as db:
-                assets = db.scalars(select(MediaAsset).where(MediaAsset.deleted_at.is_not(None))).all()
+                uploads = db.scalars(
+                    select(MediaUpload).where(
+                        or_(
+                            (MediaUpload.status != "completed") & (MediaUpload.expires_at < expired_cutoff),
+                            (MediaUpload.status == "completed") & (MediaUpload.created_at < expired_cutoff),
+                        )
+                    )
+                ).all()
+                for upload in uploads:
+                    if MEDIA_STORAGE_PROVIDER == "s3" and upload.status != "completed":
+                        try:
+                            from app.services.media_storage import delete_staged_object
+                            delete_staged_object(upload.storage_key)
+                        except Exception:
+                            continue
+                    db.delete(upload)
+
+                assets = db.scalars(
+                    select(MediaAsset).where(
+                        or_(
+                            MediaAsset.deleted_at.is_not(None),
+                            MediaAsset.created_at < unattached_cutoff,
+                        )
+                    )
+                ).all()
                 removed = 0
                 for asset in assets:
+                    references = (
+                        (ProductImage, ProductImage.media_asset_id),
+                        (SiteSection, SiteSection.media_asset_id),
+                        (Service, Service.media_asset_id),
+                        (Client, Client.logo_media_asset_id),
+                        (PortfolioItemMedia, PortfolioItemMedia.media_asset_id),
+                        (InquiryMedia, InquiryMedia.media_asset_id),
+                        (SeoMeta, SeoMeta.og_media_asset_id),
+                    )
+                    if any(
+                        db.scalar(select(model).where(column == asset.id).limit(1))
+                        for model, column in references
+                    ):
+                        continue
+                    if asset.deleted_at is None:
+                        asset.deleted_at = now
                     if asset.storage_provider == "local":
-                        path = Path(UPLOAD_DIR).resolve() / asset.storage_key.removeprefix("/uploads/")
+                        upload_root = Path(UPLOAD_DIR).resolve()
+                        path = (upload_root / asset.storage_key.removeprefix("/uploads/")).resolve()
+                        try:
+                            path.relative_to(upload_root)
+                        except ValueError:
+                            continue
                         if path.is_file():
                             path.unlink(missing_ok=True)
                             removed += 1
+                    elif asset.storage_provider == "s3":
+                        try:
+                            from app.services.media_storage import delete_public_object
+                            delete_public_object(asset.storage_key)
+                            removed += 1
+                        except Exception:
+                            continue
                 db.commit()
         except (OperationalError, ProgrammingError) as error:
             if database_migration_error(error):
