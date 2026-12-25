@@ -369,6 +369,34 @@ def test_login_is_case_insensitive_and_sets_cookie_auth(client):
     assert_error(client.get("/api/auth/me"), 401, "unauthorized")
 
 
+def test_admin_activity_renews_an_aging_session(client):
+    login = client.post(
+        "/api/auth/login",
+        json={"email": ADMIN_EMAIL, "password": "Stage7-Test-Password!"},
+    )
+    initial_claims = decode_access_token(client.get_cookie("orchid_admin_session").value)
+    old_issued_at = int(datetime.now(UTC).timestamp()) - 600
+    aging_token = jwt.encode(
+        {
+            "sub": ADMIN_EMAIL,
+            "jti": initial_claims["jti"],
+            "iat": old_issued_at,
+            "exp": old_issued_at + SESSION_COOKIE_MAX_AGE,
+        },
+        SECRET_KEY,
+        algorithm="HS256",
+    )
+    client.set_cookie("orchid_admin_session", aging_token)
+
+    activity = client.get("/api/auth/me")
+
+    assert activity.status_code == 200
+    refreshed_claims = decode_access_token(client.get_cookie("orchid_admin_session").value)
+    assert refreshed_claims["jti"] == initial_claims["jti"]
+    assert refreshed_claims["exp"] - refreshed_claims["iat"] == SESSION_COOKIE_MAX_AGE
+    assert refreshed_claims["exp"] > old_issued_at + SESSION_COOKIE_MAX_AGE
+
+
 def test_cookie_mutations_require_matching_csrf_token(client):
     login = client.post(
         "/api/auth/login",
