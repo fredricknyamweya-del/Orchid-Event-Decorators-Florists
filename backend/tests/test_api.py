@@ -708,6 +708,18 @@ def test_error_shapes_and_auth_no_store(client):
 
 
 def test_upload_content_size_serving_and_cleanup(client, admin_headers):
+    for product_id, image in (
+        ("external-image", "https://untrusted.example/pixel.png"),
+        ("traversal-image", "/uploads/../../instance/orchid_dev.db"),
+        ("missing-image", "/uploads/missing.png"),
+    ):
+        rejected = client.post(
+            "/api/products",
+            json=product(id=product_id, image=image),
+            headers=admin_headers,
+        )
+        assert rejected.status_code == 422
+
     good = client.post(
         "/api/products/images",
         data={"image": (BytesIO(png_bytes()), "renamed.exe", "application/octet-stream")},
@@ -782,7 +794,7 @@ def test_upload_content_size_serving_and_cleanup(client, admin_headers):
     assert not shared.exists()
 
     orphan = upload_dir / "orphan.gif"
-    orphan.write_bytes(b"not-validated-on-product-create")
+    orphan.write_bytes(png_bytes())
     assert client.post(
         "/api/products",
         json=product(id="orphan-product", image="/uploads/orphan.gif"),

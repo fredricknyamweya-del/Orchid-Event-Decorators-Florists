@@ -322,8 +322,26 @@ def sync_product_relations(db, record: Product, product: dict) -> None:
     if is_cdn_url and asset is None:
         raise ValueError("The uploaded image is no longer available.")
     if asset is None:
-        candidate = Path(UPLOAD_DIR).resolve() / image_url.removeprefix("/uploads/")
-        data = candidate.read_bytes() if candidate.is_file() else b""
+        if image_url.startswith("/images/"):
+            parts = image_url.removeprefix("/images/").split("/")
+            if not parts or any(part in {"", ".", ".."} for part in parts) or any(char in image_url for char in "\\?#"):
+                raise ValueError("Image must use a safe app-owned path.")
+            data = b""
+        elif image_url.startswith("/uploads/"):
+            parts = image_url.removeprefix("/uploads/").split("/")
+            if not parts or any(part in {"", ".", ".."} for part in parts) or any(char in image_url for char in "\\?#"):
+                raise ValueError("Image must use a safe app-owned path.")
+            upload_root = Path(UPLOAD_DIR).resolve()
+            candidate = (upload_root / Path(*parts)).resolve()
+            try:
+                candidate.relative_to(upload_root)
+            except ValueError as error:
+                raise ValueError("Image must use a safe app-owned path.") from error
+            if not candidate.is_file():
+                raise ValueError("Uploaded image was not found.")
+            data = candidate.read_bytes()
+        else:
+            raise ValueError("Image must reference an app-owned path or uploaded media asset.")
         extension = detect_image_extension(data) if data else None
         width, height = image_dimensions(data, extension) if extension else (1, 1)
         mime = "image/jpeg" if extension == ".jpg" else "image/png" if extension == ".png" else "image/webp" if extension == ".webp" else "image/gif" if extension == ".gif" else "image/png"

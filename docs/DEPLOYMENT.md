@@ -9,10 +9,10 @@ Browser
   -> https://<service>.onrender.com
        -> React SPA from frontend/dist
        -> /api/* handled by Flask
-      -> /uploads/* handled locally in development only
-      -> product images served through CloudFront from a private S3 bucket
+  -> /uploads/* handled locally in development only
+  -> product images served through CloudFront from a private S3 bucket
        -> PostgreSQL database
-    Browser -> short-lived presigned POST -> private S3 staging bucket
+Browser -> short-lived presigned POST -> private S3 staging bucket
 ```
 
 When `frontend/dist/index.html` exists at startup, Flask serves its static files and provides the SPA fallback for client-side routes such as `/admin` and `/admin/login`. Requests under `/api/`, `/uploads/`, and `/health` remain Flask routes and are never sent to the SPA fallback.
@@ -93,7 +93,7 @@ Add these environment variables in the Render Web Service:
 | `BACKUP_DIR` | Recommended | `/var/data/backups` when a disk is attached |
 | `BACKUP_RETENTION_DAYS` | No | `30` |
 
-`SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH` are required at startup. `SECRET_KEY` must contain at least 32 characters. `DATABASE_URL` defaults to `sqlite:///instance/orchid_dev.db`, `FRONTEND_ORIGIN` defaults to `http://localhost:5173`, and `UPLOAD_DIR` defaults to `uploads`. For production, configure a persistent database and upload directory explicitly.
+`SECRET_KEY`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD_HASH` are required at startup. `SECRET_KEY` must contain at least 32 characters. `DATABASE_URL` defaults to `sqlite:///instance/orchid_dev.db`, `FRONTEND_ORIGIN` defaults to `http://localhost:5173`, and `UPLOAD_DIR` defaults to `uploads`. For production, configure PostgreSQL and S3/CloudFront; do not rely on the local upload directory for persistence.
 
 Generate `SECRET_KEY` locally if needed:
 
@@ -191,9 +191,9 @@ Expected results:
 - Product API operations require the admin `HttpOnly` session cookie and CSRF header for writes.
 - Inquiries and orders appear in **Admin > Requests** after submission.
 - Pending reviews remain private until approved in **Admin > Reviews**.
-- Uploaded images load from `/uploads/<filename>`.
+- Newly uploaded product images load from the CloudFront URL returned by the product API. `/uploads/<filename>` is only used in local-storage mode.
 
-The Flask SPA fallback is enabled only when `frontend/dist/index.html` exists at app startup. It serves the React index for `/admin` and `/admin/login`; `/api/*`, `/uploads/*`, and `/health` remain reserved for Flask.
+The Flask SPA fallback is enabled only when `frontend/dist/index.html` exists at app startup. It serves the React index for `/admin` and `/admin/login`; `/api/*`, `/uploads/*`, and `/health` remain reserved for Flask. In production, product-image requests go directly to CloudFront.
 
 Test admin login from `/admin/login`, then verify product creation, editing, deletion, and image upload.
 
@@ -201,7 +201,7 @@ Test admin login from `/admin/login`, then verify product creation, editing, del
 
 The application can also run as two services:
 
-- Backend Web Service: serves `/health`, `/api/*`, `/uploads/*`, and Flask.
+- Backend Web Service: serves `/health`, `/api/*`, and Flask. `/uploads/*` is only used with local storage.
 - Static frontend service: runs `npm ci && npm run build` and publishes `frontend/dist`.
 
 For this arrangement:
@@ -209,7 +209,7 @@ For this arrangement:
 - Set the backend `FRONTEND_ORIGIN` to the exact Static Site URL.
 - Set `VITE_API_URL` to the backend HTTPS origin.
 - Configure the frontend host for SPA fallback to `/index.html`.
-- Persist backend uploads with a Render disk or object storage.
+- Configure S3/CloudFront as described in [IMAGE_STORAGE.md](IMAGE_STORAGE.md); no persistent app disk is needed for product images.
 
 This option can cost more and requires CORS and cross-origin configuration. The combined Web Service is the simpler deployment for this repository.
 
@@ -219,7 +219,7 @@ This option can cost more and requires CORS and cross-origin configuration. The 
 - Confirm `VITE_DEMO_AUTH=false` was present in the frontend build environment.
 - Confirm the database URL uses the production database, not local SQLite.
 - Confirm no `.env` files or password hashes are committed.
-- Confirm `/api/*` and `/uploads/*` are not intercepted by a static-host rewrite.
+- Confirm `/api/*` is not intercepted by a static-host rewrite. Product images should resolve from the configured CloudFront domain.
 - Configure a custom domain and update `FRONTEND_ORIGIN`/`VITE_API_URL` if using a domain instead of the Render hostname.
 
 ## Troubleshooting
@@ -240,9 +240,9 @@ Set `FRONTEND_ORIGIN` to the exact frontend origin. Include the scheme and no tr
 
 Confirm the frontend build completed and that `frontend/dist/index.html` exists. Recheck the build command and then redeploy.
 
-### Uploaded images return 404 or disappear
+### Image uploads fail or images return 404
 
-Confirm `UPLOAD_DIR` points to the mounted disk and the disk mount is still attached. Redeploying or restarting a service can erase files without persistent storage.
+Confirm `MEDIA_STORAGE_PROVIDER=s3`, both bucket names, the CloudFront base URL, and the API's S3 policy/role. For browser upload failures, confirm the staging bucket CORS origin exactly matches `FRONTEND_ORIGIN`; for image 403/404 responses, confirm the CloudFront distribution and private asset-bucket policy are deployed. `/uploads/*` is only expected to work in local-storage mode.
 
 ### Database connection fails
 
@@ -259,7 +259,7 @@ Check the service logs and allow time for cold starts. A paid Render plan can re
 - Use a strong admin password and bcrypt hash.
 - Keep `VITE_DEMO_AUTH=false` in production.
 - Restrict database access to the application network where supported.
-- Back up PostgreSQL and persistent upload storage.
+- Back up PostgreSQL and any locally stored uploads used in development. Production product media is stored in S3; retain/version that bucket according to the media recovery policy.
 - Use Render environment variables for secrets, not source-controlled files.
 
 ### Suggested Content Security Policy
