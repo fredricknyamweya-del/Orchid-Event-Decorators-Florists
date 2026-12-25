@@ -27,7 +27,7 @@ describe("public reviews section", () => {
     expect(await screen.findByText("The flowers arrived beautifully arranged and right on time.")).toBeInTheDocument();
     expect(screen.getByText("4.0")).toBeInTheDocument();
     expect(screen.getByText("1 published review")).toBeInTheDocument();
-    expect(screen.queryByText("Notes from our customers")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Love notes from our customers" })).toBeInTheDocument();
   });
 
   it("shows a genuine empty state without counting sample testimonials", async () => {

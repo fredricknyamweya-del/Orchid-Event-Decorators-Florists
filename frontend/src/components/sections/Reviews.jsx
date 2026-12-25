@@ -50,7 +50,7 @@ function Reviews() {
               className="mt-4 font-display text-5xl font-light leading-none sm:text-6xl"
               id="reviews-heading"
             >
-              Notes from our customers
+              Love notes from our customers
             </h2>
           </div>
           <div
