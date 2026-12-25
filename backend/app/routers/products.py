@@ -340,19 +340,38 @@ def sync_product_relations(db, record: Product, product: dict) -> None:
             if not candidate.is_file():
                 raise ValueError("Uploaded image was not found.")
             data = candidate.read_bytes()
+            try:
+                data, extension, mime, width, height = sanitize_image(data)
+            except InvalidImage as error:
+                raise ValueError("Uploaded image is not a valid supported image.") from error
         else:
             raise ValueError("Image must reference an app-owned path or uploaded media asset.")
-        extension = detect_image_extension(data) if data else None
-        width, height = image_dimensions(data, extension) if extension else (1, 1)
-        mime = "image/jpeg" if extension == ".jpg" else "image/png" if extension == ".png" else "image/webp" if extension == ".webp" else "image/gif" if extension == ".gif" else "image/png"
-        asset = MediaAsset(
-            storage_provider="local", storage_key=image_url,
-            checksum_sha256=hashlib.sha256(data or image_url.encode("utf-8")).hexdigest(),
-            mime_type=mime, size_bytes=len(data) or 1, width=width, height=height,
-            alt_text=product["name"], origin="admin",
+        if image_url.startswith("/images/"):
+            extension = None
+            width, height = (1, 1)
+            mime = "image/png"
+        checksum = hashlib.sha256(data or image_url.encode("utf-8")).hexdigest()
+        existing = db.scalar(
+            select(MediaAsset).where(
+                MediaAsset.checksum_sha256 == checksum,
+                MediaAsset.storage_provider == "local",
+                MediaAsset.origin == "admin",
+                MediaAsset.deleted_at.is_(None),
+            )
         )
-        db.add(asset)
-        db.flush()
+        if existing:
+            existing.storage_key = image_url
+            existing.alt_text = product["name"]
+            asset = existing
+        else:
+            asset = MediaAsset(
+                storage_provider="local", storage_key=image_url,
+                checksum_sha256=checksum,
+                mime_type=mime, size_bytes=len(data) or 1, width=width, height=height,
+                alt_text=product["name"], origin="admin",
+            )
+            db.add(asset)
+            db.flush()
     db.add(ProductImage(product_id=record.id, media_asset_id=asset.id, sort_order=0))
 
 
@@ -563,7 +582,10 @@ def complete_image_upload(upload_id: str):
         if upload.status != "pending":
             return jsonify(detail="This upload is no longer available."), 410
         now = datetime.now(UTC)
-        if upload.expires_at <= now:
+        expires_at = upload.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        if expires_at <= now:
             upload.status = "expired"
             staged_key = upload.storage_key
             db.commit()
