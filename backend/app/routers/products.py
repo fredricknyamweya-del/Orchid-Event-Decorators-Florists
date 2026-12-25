@@ -15,6 +15,7 @@ from app.core.database import SessionLocal
 from app.core.security import require_admin
 from app.models.catalogue import Product, PackageItem, ProductImage
 from app.models.media import MediaAsset
+from app.services.image_processing import InvalidImage, sanitize_image
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -321,15 +322,23 @@ def upload_image():
     contents = image.read(MAX_IMAGE_BYTES + 1)
     if len(contents) > MAX_IMAGE_BYTES:
         return jsonify(detail="Images must not exceed 5 MB."), 413
-    extension = detect_image_extension(contents)
-    if extension is None:
+    try:
+        contents, extension, mime_type, width, height = sanitize_image(contents)
+    except InvalidImage:
         return jsonify(detail="Use a valid JPEG, PNG, WebP, or GIF image."), 415
+    if len(contents) > MAX_IMAGE_BYTES:
+        return jsonify(detail="Images must not exceed 5 MB after processing."), 413
 
     directory = Path(UPLOAD_DIR)
     directory.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid4().hex}{extension}"
     (directory / filename).write_bytes(contents)
-    response = jsonify(image=f"/uploads/{filename}")
+    response = jsonify(
+        image=f"/uploads/{filename}",
+        mimeType=mime_type,
+        width=width,
+        height=height,
+    )
     response.status_code = 201
     return response
 

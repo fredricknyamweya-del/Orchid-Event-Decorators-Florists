@@ -374,6 +374,7 @@ def test_admin_activity_renews_an_aging_session(client):
         "/api/auth/login",
         json={"email": ADMIN_EMAIL, "password": "Stage7-Test-Password!"},
     )
+    assert login.status_code == 200
     initial_claims = decode_access_token(client.get_cookie("orchid_admin_session").value)
     old_issued_at = int(datetime.now(UTC).timestamp()) - 600
     aging_token = jwt.encode(
