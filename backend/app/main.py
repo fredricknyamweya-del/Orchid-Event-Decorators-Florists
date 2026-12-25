@@ -295,6 +295,7 @@ def create_app() -> Flask:
         if (
             path == "/api/auth"
             or path.startswith("/api/auth/")
+            or path.startswith("/api/products/images")
             or path == "/api/inquiries/admin"
             or path == "/api/orders/admin"
             or path == "/api/reviews/admin"

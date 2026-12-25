@@ -1,6 +1,7 @@
 import os
 import secrets
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -99,7 +100,8 @@ def validate_config() -> None:
         raise RuntimeError("MEDIA_STORAGE_PROVIDER must be 's3' in production.")
     if not S3_UPLOAD_BUCKET or not S3_ASSET_BUCKET:
         raise RuntimeError("S3_UPLOAD_BUCKET and S3_ASSET_BUCKET are required for production media storage.")
-    if not CDN_BASE_URL.startswith("https://"):
+    cdn_url = urlsplit(CDN_BASE_URL)
+    if cdn_url.scheme != "https" or not cdn_url.netloc or cdn_url.path not in {"", "/"} or cdn_url.query or cdn_url.fragment:
         raise RuntimeError("CDN_BASE_URL must be an HTTPS URL in production.")
 
 
@@ -108,5 +110,4 @@ if MEDIA_STORAGE_PROVIDER not in {"local", "s3"}:
 if MEDIA_UPLOAD_TTL_SECONDS < 60 or MEDIA_UPLOAD_TTL_SECONDS > 900:
     raise RuntimeError("MEDIA_UPLOAD_TTL_SECONDS must be between 60 and 900.")
 if MEDIA_STORAGE_PROVIDER == "s3" and (not S3_UPLOAD_BUCKET or not S3_ASSET_BUCKET or not CDN_BASE_URL):
-    if ENVIRONMENT == "production":
-        raise RuntimeError("S3 upload bucket, asset bucket, and CDN base URL are required in production.")
+    raise RuntimeError("S3 upload bucket, asset bucket, and CDN base URL are required for S3 storage.")

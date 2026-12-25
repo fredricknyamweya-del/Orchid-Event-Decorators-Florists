@@ -9,9 +9,10 @@ Browser
   -> https://<service>.onrender.com
        -> React SPA from frontend/dist
        -> /api/* handled by Flask
-       -> /uploads/* handled by Flask
+      -> /uploads/* handled locally in development only
+      -> product images served through CloudFront from a private S3 bucket
        -> PostgreSQL database
-       -> optional persistent disk for uploads
+    Browser -> short-lived presigned POST -> private S3 staging bucket
 ```
 
 When `frontend/dist/index.html` exists at startup, Flask serves its static files and provides the SPA fallback for client-side routes such as `/admin` and `/admin/login`. Requests under `/api/`, `/uploads/`, and `/health` remain Flask routes and are never sent to the SPA fallback.
@@ -82,7 +83,13 @@ Add these environment variables in the Render Web Service:
 | `ADMIN_EMAIL` | Yes | `admin@example.com` |
 | `ADMIN_PASSWORD_HASH` | Yes | Output of the bcrypt command above |
 | `FRONTEND_ORIGIN` | Yes | `https://<service>.onrender.com` |
-| `UPLOAD_DIR` | Recommended | `/var/data/uploads` when a disk is attached |
+| `MEDIA_STORAGE_PROVIDER` | Yes | `s3` |
+| `S3_REGION` | Yes | Region used by the media buckets |
+| `S3_UPLOAD_BUCKET` | Yes | CloudFormation `UploadBucketName` output |
+| `S3_ASSET_BUCKET` | Yes | CloudFormation `AssetBucketName` output |
+| `CDN_BASE_URL` | Yes | CloudFormation `CdnBaseUrl` output |
+| `MEDIA_UPLOAD_TTL_SECONDS` | No | `300` |
+| `UPLOAD_DIR` | Local development only | `uploads` |
 | `BACKUP_DIR` | Recommended | `/var/data/backups` when a disk is attached |
 | `BACKUP_RETENTION_DAYS` | No | `30` |
 
@@ -132,17 +139,9 @@ cd backend && python scripts/seed.py
 
 Running the seed again inserts any missing catalogue IDs and leaves existing product edits untouched.
 
-## 6. Attach Persistent Storage for Uploads
+## 6. Configure Image Storage and CDN
 
-Render's filesystem is ephemeral. Uploaded images can disappear during redeployments or service restarts unless a persistent disk is mounted.
-
-1. Open the Render service.
-2. Add a **Disk**.
-3. Use `/var/data` as the mount path.
-4. Set `UPLOAD_DIR=/var/data/uploads`.
-5. Redeploy the service.
-
-Without a disk, use a managed object-storage provider and update the image upload implementation. Do not use the default `uploads` directory as durable storage in production.
+Deploy the private upload bucket, private CloudFront origin bucket, distribution, and API access policy described in [IMAGE_STORAGE.md](IMAGE_STORAGE.md). Set the output values in the Render environment and attach the generated least-privilege S3 policy to the API's AWS principal. On a non-AWS host, keep AWS credentials only in the host's secret manager. Production now requires `MEDIA_STORAGE_PROVIDER=s3`; do not attach a Render disk for image persistence.
 
 ## 7. Back Up and Restore the Database
 

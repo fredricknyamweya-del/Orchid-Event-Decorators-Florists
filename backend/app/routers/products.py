@@ -5,8 +5,9 @@ import zlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
+from urllib.parse import urlsplit
 
-from flask import Blueprint, jsonify, request, url_for
+from flask import Blueprint, g, jsonify, request, url_for
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -123,6 +124,8 @@ def validate_product(body):
     image = product["image"]
     if isinstance(image, str) and not 1 <= len(image) <= 500:
         errors.append({"field": "image", "message": "Must contain 1-500 characters."})
+    elif isinstance(image, str) and not valid_image_reference(image):
+        errors.append({"field": "image", "message": "Choose an uploaded image or an application image path."})
 
     description = product["description"]
     if isinstance(description, str) and not 2 <= len(description) <= 500:
@@ -164,6 +167,30 @@ def validate_product(body):
     if errors:
         return None, errors
     return product, None
+
+
+def valid_image_reference(image: str) -> bool:
+    if image.startswith(("/images/", "/uploads/")):
+        parsed = urlsplit(image)
+        return (
+            parsed.path == image
+            and not any(segment in {".", ".."} for segment in image.split("/"))
+            and "\\" not in image
+            and "%" not in image
+        )
+    if not CDN_BASE_URL:
+        return False
+    base = urlsplit(CDN_BASE_URL)
+    parsed = urlsplit(image)
+    return (
+        parsed.scheme == "https"
+        and parsed.netloc == base.netloc
+        and parsed.path.startswith("/products/")
+        and not parsed.query
+        and not parsed.fragment
+        and not any(segment in {".", ".."} for segment in parsed.path.split("/"))
+        and "%" not in parsed.path
+    )
 
 
 def product_validation_error(details):
@@ -405,6 +432,7 @@ def upload_image():
                 mime_type=mime_type,
                 requested_size_bytes=size_bytes,
                 status="pending",
+                uploaded_by_admin_id=getattr(g, "current_admin_id", None),
                 expires_at=now + timedelta(seconds=MEDIA_UPLOAD_TTL_SECONDS),
             )
             db.add(upload)
@@ -464,6 +492,7 @@ def upload_image():
             width=width,
             height=height,
             origin="admin",
+            uploaded_by_admin_id=getattr(g, "current_admin_id", None),
         )
         db.add(asset)
         try:
@@ -500,6 +529,8 @@ def complete_image_upload(upload_id: str):
             select(MediaUpload).where(MediaUpload.id == upload_id).with_for_update()
         )
         if upload is None:
+            return jsonify(detail="Upload not found."), 404
+        if upload.uploaded_by_admin_id is not None and upload.uploaded_by_admin_id != getattr(g, "current_admin_id", None):
             return jsonify(detail="Upload not found."), 404
         if upload.status == "completed" and upload.media_asset_id:
             asset = db.get(MediaAsset, upload.media_asset_id)
@@ -587,7 +618,7 @@ def complete_image_upload(upload_id: str):
             )
         )
         if asset is None:
-            final_key = f"products/{uuid4().hex}{extension}"
+            final_key = f"products/{upload.id}{extension}"
             try:
                 media_storage.store_public_object(final_key, contents, actual_mime, checksum)
             except Exception:
@@ -601,6 +632,7 @@ def complete_image_upload(upload_id: str):
                 width=width,
                 height=height,
                 origin="admin",
+                uploaded_by_admin_id=upload.uploaded_by_admin_id,
             )
             db.add(asset)
             db.flush()

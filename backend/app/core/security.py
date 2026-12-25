@@ -6,7 +6,7 @@ from functools import wraps
 from typing import TypeVar
 
 import jwt
-from flask import jsonify, make_response, request
+from flask import g, jsonify, make_response, request
 
 from app.core.config import ADMIN_EMAIL, COOKIE_SAMESITE, COOKIE_SECURE, SECRET_KEY
 
@@ -90,10 +90,12 @@ def require_admin(view: F) -> F:
 				raise jwt.InvalidTokenError("Invalid token identifier")
 			from sqlalchemy import select
 			from app.core.database import SessionLocal
-			from app.models.identity import RevokedToken
+			from app.models.identity import Admin, RevokedToken
 			with SessionLocal() as db:
 				if db.scalar(select(RevokedToken.id).where(RevokedToken.jti == jti)):
 					return jsonify(detail="Session expired. Sign in again."), 401
+				admin = db.scalar(select(Admin).where(Admin.email == subject))
+				g.current_admin_id = admin.id if admin and admin.is_active else None
 		except jwt.InvalidTokenError:
 			return jsonify(detail="Session expired. Sign in again."), 401
 
