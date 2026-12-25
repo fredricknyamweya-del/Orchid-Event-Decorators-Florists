@@ -354,11 +354,11 @@ https://orchid-api.onrender.com/uploads/8f0f...png
 
 ## CORS
 
-The API allows a single configured `FRONTEND_ORIGIN` and sends CORS headers for credentials and these methods and headers:
+The API allows the configured `FRONTEND_ORIGIN`; outside production it additionally allows HTTP origins on `localhost` and `127.0.0.1` at any port for local development. Production allows only the configured origin. CORS supports credentials and these methods and headers:
 
 - Methods: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`
 - Preflight: `OPTIONS`
-- Headers: `Authorization`, `Content-Type`
+- Headers: `Authorization`, `Content-Type`, `X-CSRF-Token`
 - Credentials: enabled
 
 Set `FRONTEND_ORIGIN` to the exact public frontend origin, for example `https://orchid.onrender.com`, without a trailing slash. If frontend and API are served by the same Render Web Service, the origin should be that Web Service URL.

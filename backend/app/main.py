@@ -15,6 +15,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from werkzeug.exceptions import HTTPException
 
 from app.core.config import (
+    ENVIRONMENT,
     FRONTEND_ORIGIN,
     UPLOAD_DIR,
     validate_config,
@@ -186,9 +187,13 @@ def create_app() -> Flask:
             raise
         print(f"Removed {removed} orphan files")
 
+    cors_origins = [FRONTEND_ORIGIN]
+    if ENVIRONMENT != "production":
+        cors_origins.append(re.compile(r"^http://(?:localhost|127\.0\.0\.1):\d+$"))
+
     CORS(
         app,
-        origins=[FRONTEND_ORIGIN],
+        origins=cors_origins,
         supports_credentials=True,
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],

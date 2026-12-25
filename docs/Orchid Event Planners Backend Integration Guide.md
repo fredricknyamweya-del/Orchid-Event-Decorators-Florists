@@ -46,7 +46,7 @@ ruff check .                                    # lint
 | `SECRET_KEY` | Production | temporary per-process key in development | Signs and verifies HS256 admin tokens |
 | `ADMIN_EMAIL` | Production | empty; admin login unavailable | The only accepted admin email |
 | `ADMIN_PASSWORD_HASH` | Production | empty; admin login unavailable | bcrypt hash of the admin password |
-| `FRONTEND_ORIGIN` | No | `http://localhost:5173` | The single allowed CORS origin |
+| `FRONTEND_ORIGIN` | No | `http://localhost:5173` | Configured frontend origin; loopback origins are also allowed outside production |
 | `UPLOAD_DIR` | No | `uploads` | Folder for uploaded product images |
 
 No `.env` is needed for local development. Production startup fails if
@@ -161,7 +161,7 @@ ProductInput and ProductRead have the same shape:
 - A `401` on any admin call makes the frontend clear its token and return to `/admin/login`.
 - The README does not define an error body. **Confirm** what Flask returns for 400, 404, 409 and 422, and document it in `docs/API.md`.
 
-**CORS:** one allowed origin (`FRONTEND_ORIGIN`), credentials allowed, methods GET, POST, PUT and DELETE, headers `Authorization` and `Content-Type`.
+**CORS:** the configured origin (`FRONTEND_ORIGIN`) is allowed in all environments. Outside production, HTTP `localhost` and `127.0.0.1` origins on any port are also allowed for local development. Credentials are allowed; methods are GET, POST, PUT, PATCH and DELETE, with OPTIONS preflight; allowed headers are `Authorization`, `Content-Type` and `X-CSRF-Token`.
 
 **Not exposed:** the backend has no endpoints for inquiries, orders, payments, or review submission and moderation. Those frontend actions open WhatsApp links.
 

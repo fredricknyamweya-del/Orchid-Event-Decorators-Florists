@@ -184,7 +184,7 @@ The site runs at http://localhost:5173.
 | `SECRET_KEY` | Production | Temporary per-process key in development | Signs and verifies HS256 admin JWTs |
 | `ADMIN_EMAIL` | Production | Empty; admin login unavailable | Only accepted admin email |
 | `ADMIN_PASSWORD_HASH` | Production | Empty; admin login unavailable | bcrypt password hash for the admin |
-| `FRONTEND_ORIGIN` | No | `http://localhost:5173` | Single allowed CORS origin |
+| `FRONTEND_ORIGIN` | No | `http://localhost:5173` | Configured frontend origin; loopback origins are also allowed outside production |
 | `UPLOAD_DIR` | No | `uploads` | Server-side product image directory |
 | `BACKUP_DIR` | No | `backups` | Local database backup destination |
 | `BACKUP_RETENTION_DAYS` | No | `30` | Local backup cleanup window |
@@ -322,7 +322,7 @@ The backend does not expose inquiry, order, payment, or review submission/modera
 
 WhatsApp URLs use `https://wa.me/<digits>?text=<URL-encoded-message>`. The frontend reads `VITE_WHATSAPP_NUMBER` and falls back to `254726794785`. Delivery fees are not calculated or stored in the frontend and are confirmed during WhatsApp follow-up.
 
-The Flask server allows the configured `FRONTEND_ORIGIN`, credentials, `GET/POST/PUT/DELETE/OPTIONS`, and `Authorization/Content-Type`. Uploaded files are served from `/uploads` and should use a persistent `UPLOAD_DIR` in deployment.
+The Flask server allows the configured `FRONTEND_ORIGIN`; non-production also permits HTTP `localhost` and `127.0.0.1` origins on any port. CORS supports credentials, `GET/POST/PUT/PATCH/DELETE/OPTIONS`, and `Authorization/Content-Type/X-CSRF-Token`. Uploaded files are served from `/uploads` and should use a persistent `UPLOAD_DIR` in deployment.
 
 ## Database
 

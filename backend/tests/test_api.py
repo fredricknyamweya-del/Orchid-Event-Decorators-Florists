@@ -599,22 +599,38 @@ def test_product_trims_strings_and_accepts_boundary_values(client, admin_headers
 
 
 def test_cors_headers_and_security_headers(client):
-    response = client.options(
-        "/api/products",
-        headers={
-            "Origin": "http://localhost:5173",
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "Authorization, Content-Type",
-        },
-    )
-    assert response.headers["Access-Control-Allow-Origin"] == "http://localhost:5173"
-    assert response.headers["Access-Control-Allow-Credentials"] == "true"
-    assert "OPTIONS" in response.headers["Access-Control-Allow-Methods"]
-    assert "Authorization" in response.headers["Access-Control-Allow-Headers"]
-    assert response.headers["X-Content-Type-Options"] == "nosniff"
-    assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+    for origin in ("http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:4173"):
+        response = client.options(
+            "/api/products",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Authorization, Content-Type",
+            },
+        )
+        assert response.headers["Access-Control-Allow-Origin"] == origin
+        assert response.headers["Access-Control-Allow-Credentials"] == "true"
+        assert "OPTIONS" in response.headers["Access-Control-Allow-Methods"]
+        assert "Authorization" in response.headers["Access-Control-Allow-Headers"]
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
     disallowed = client.get("/health", headers={"Origin": "https://untrusted.example"})
     assert "Access-Control-Allow-Origin" not in disallowed.headers
+
+
+def test_production_cors_only_allows_configured_origin(monkeypatch):
+    import app.main as app_main
+
+    monkeypatch.setattr(app_main, "ENVIRONMENT", "production")
+    monkeypatch.setattr(app_main, "FRONTEND_ORIGIN", "https://orchid.example")
+    production_client = app_main.create_app().test_client()
+
+    allowed = production_client.get("/health", headers={"Origin": "https://orchid.example"})
+    assert allowed.headers["Access-Control-Allow-Origin"] == "https://orchid.example"
+
+    local = production_client.get("/health", headers={"Origin": "http://localhost:5173"})
+    assert "Access-Control-Allow-Origin" not in local.headers
 
 
 def test_error_shapes_and_auth_no_store(client):
