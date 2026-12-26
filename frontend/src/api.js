@@ -326,6 +326,16 @@ export const api = {
       body: JSON.stringify({ status }),
     }),
 
+  inquiryNotes: (id, options) =>
+    request(`/api/inquiries/${encodeURIComponent(id)}/notes`, { ...options, method: "GET", admin: true }),
+
+  addInquiryNote: (id, note) =>
+    request(`/api/inquiries/${encodeURIComponent(id)}/notes`, {
+      method: "POST",
+      admin: true,
+      body: JSON.stringify({ note }),
+    }),
+
   /** @returns {Promise<Array<{name: string, fee_kes: number|null}>>} */
   deliveryAreas: (options) =>
     request("/api/orders/delivery-areas", { ...options, method: "GET" }),

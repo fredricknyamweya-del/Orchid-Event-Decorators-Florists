@@ -13,6 +13,7 @@ const initialForm = {
   venue: "",
   colours: "",
   details: "",
+  marketingOptIn: false,
 };
 
 function getNairobiToday() {
@@ -121,7 +122,10 @@ function InquiryForm() {
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-    setForm((currentForm) => ({ ...currentForm, [name]: value }));
+    setForm((currentForm) => ({
+      ...currentForm,
+      [name]: event.target.type === "checkbox" ? event.target.checked : value,
+    }));
     setErrors((currentErrors) => ({ ...currentErrors, [name]: "" }));
     setSuccess(false);
     setWhatsappUrl("");
@@ -153,6 +157,7 @@ function InquiryForm() {
           form.colours.trim() ? `Colours: ${form.colours.trim()}` : "",
         ].filter(Boolean).join("\n"),
         details: form.details.trim(),
+        marketing_opt_in: form.marketingOptIn,
       });
       setWhatsappUrl(nextWhatsappUrl);
       setSuccess(true);
@@ -298,6 +303,17 @@ function InquiryForm() {
             />
             {renderError("details")}
           </div>
+
+          <label className="mt-6 flex items-start gap-3 text-sm" htmlFor="inquiry-marketing-opt-in">
+            <input
+              checked={form.marketingOptIn}
+              id="inquiry-marketing-opt-in"
+              name="marketingOptIn"
+              onChange={handleChange}
+              type="checkbox"
+            />
+            <span>Send me occasional WhatsApp offers and updates.</span>
+          </label>
 
           <button className="button button-light mt-6 w-full sm:w-auto" disabled={isSubmitting} type="submit">
             {isSubmitting ? "Saving inquiry..." : "Send Inquiry via WhatsApp"}

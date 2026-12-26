@@ -1,12 +1,13 @@
 from datetime import UTC, date, datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 from sqlalchemy import select
 
 from app.core.database import SessionLocal
 from app.core.security import require_admin
-from app.models.customers import Customer, Inquiry
+from app.models.customers import Customer, Inquiry, InquiryNote
 from app.utils.phone import normalize_kenyan_phone
+from app.services.notification_service import enqueue_notification
 
 inquiries_bp = Blueprint("inquiries", __name__, url_prefix="/api/inquiries")
 
@@ -23,6 +24,7 @@ def inquiry_dict(inquiry: Inquiry, customer: Customer) -> dict:
 		"preferences": inquiry.preferences,
 		"details": inquiry.details,
 		"status": inquiry.status,
+		"assigned_admin_id": inquiry.assigned_admin_id,
 		"created_at": inquiry.created_at.isoformat(),
 	}
 
@@ -40,6 +42,7 @@ def validate_inquiry(body):
 	venue = body.get("venue")
 	details = body.get("details")
 	preferences = body.get("preferences", "")
+	marketing_opt_in = body.get("marketing_opt_in", False)
 
 	if not isinstance(name, str) or not 2 <= len(name.strip()) <= 100:
 		errors.append({"field": "name", "message": "Use 2-100 characters."})
@@ -61,6 +64,8 @@ def validate_inquiry(body):
 		errors.append({"field": "details", "message": "Use 5-2000 characters."})
 	if not isinstance(preferences, str) or len(preferences.strip()) > 1000:
 		errors.append({"field": "preferences", "message": "Use at most 1000 characters."})
+	if not isinstance(marketing_opt_in, bool):
+		errors.append({"field": "marketing_opt_in", "message": "Marketing opt-in must be true or false."})
 
 	if errors:
 		return None, errors
@@ -73,6 +78,7 @@ def validate_inquiry(body):
 		"venue": venue.strip(),
 		"details": details.strip(),
 		"preferences": preferences.strip(),
+		"marketing_opt_in": marketing_opt_in,
 	}, None
 
 
@@ -104,6 +110,15 @@ def submit_inquiry():
 			customer.full_name = inquiry_data["name"]
 			customer.email = inquiry_data["email"]
 
+		now = datetime.now(UTC)
+		if inquiry_data["marketing_opt_in"]:
+			customer.marketing_opt_in = True
+			customer.consent_at = now
+			customer.unsubscribed_at = None
+			customer.consent_source = "inquiry_form"
+		else:
+			customer.marketing_opt_in = False
+
 		preference_lines = [f"Occasion: {inquiry_data['occasion']}"]
 		if inquiry_data["preferences"]:
 			preference_lines.append(inquiry_data["preferences"])
@@ -117,6 +132,16 @@ def submit_inquiry():
 		)
 		db.add(inquiry)
 		db.commit()
+
+		with SessionLocal() as alert_db:
+			enqueue_notification(
+				alert_db,
+				channel="whatsapp",
+				recipient=inquiry_data["phone"],
+				body=f"New inquiry received for {inquiry_data['occasion']}.",
+				inquiry_id=inquiry.id,
+			)
+			alert_db.commit()
 		return jsonify({"id": inquiry.id, "status": inquiry.status}), 201
 
 
@@ -137,15 +162,69 @@ def admin_inquiries():
 def update_inquiry_status(inquiry_id: int):
 	body = request.get_json(silent=True)
 	status = body.get("status") if isinstance(body, dict) else None
-	if status not in {"new", "contacted", "closed"}:
+	assigned_admin_id = body.get("assigned_admin_id") if isinstance(body, dict) else None
+	if status is not None and status not in {"new","contacted","closed"}:
 		return validation_error([{"field": "status", "message": "Choose new, contacted or closed."}])
+	if assigned_admin_id is not None and (isinstance(assigned_admin_id, bool) or not isinstance(assigned_admin_id, int)):
+		return validation_error([{"field": "assigned_admin_id", "message": "Choose a valid admin."}])
 
 	with SessionLocal() as db:
 		inquiry = db.get(Inquiry, inquiry_id)
 		if inquiry is None:
 			return jsonify(detail="Inquiry not found."), 404
-		inquiry.status = status
-		inquiry.closed_at = datetime.now(UTC) if status == "closed" else None
+		if status is not None:
+			inquiry.status = status
+			inquiry.closed_at = datetime.now(UTC) if status == "closed" else None
+		if assigned_admin_id is not None:
+			inquiry.assigned_admin_id = assigned_admin_id
 		db.commit()
 		customer = db.get(Customer, inquiry.customer_id)
+
+		if status is not None:
+			with SessionLocal() as alert_db:
+				enqueue_notification(
+					alert_db,
+					channel="whatsapp",
+					recipient=customer.phone,
+					body=f"Your inquiry status is now: {status}.",
+					inquiry_id=inquiry.id,
+				)
+				alert_db.commit()
 		return jsonify(inquiry_dict(inquiry, customer))
+
+
+@inquiries_bp.get("/<int:inquiry_id>/notes")
+@require_admin
+def list_inquiry_notes(inquiry_id: int):
+	with SessionLocal() as db:
+		inquiry = db.get(Inquiry, inquiry_id)
+		if inquiry is None:
+			return jsonify(detail="Inquiry not found."), 404
+		notes = db.scalars(
+			select(InquiryNote).where(InquiryNote.inquiry_id == inquiry_id).order_by(InquiryNote.created_at.desc(), InquiryNote.id.desc())
+		).all()
+		return jsonify([
+			{"id": note.id, "note": note.note, "admin_id": note.admin_id, "created_at": note.created_at.isoformat()}
+			for note in notes
+		])
+
+
+@inquiries_bp.post("/<int:inquiry_id>/notes")
+@require_admin
+def add_inquiry_note(inquiry_id: int):
+	body = request.get_json(silent=True)
+	note_text = body.get("note") if isinstance(body, dict) else None
+	if not isinstance(note_text, str) or not 1 <= len(note_text.strip()) <= 2000:
+		return validation_error([{"field": "note", "message": "Use 1-2000 characters."}])
+
+	with SessionLocal() as db:
+		if db.get(Inquiry, inquiry_id) is None:
+			return jsonify(detail="Inquiry not found."), 404
+		note = InquiryNote(
+			inquiry_id=inquiry_id,
+			admin_id=getattr(g, "current_admin_id", None),
+			note=note_text.strip(),
+		)
+		db.add(note)
+		db.commit()
+		return jsonify({"id": note.id, "note": note.note, "admin_id": note.admin_id, "created_at": note.created_at.isoformat()}), 201

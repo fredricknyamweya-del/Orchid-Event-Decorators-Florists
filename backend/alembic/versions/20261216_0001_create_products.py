@@ -24,6 +24,9 @@ PHASE_TABLES = (
 
 def upgrade() -> None:
     bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        op.execute("CREATE EXTENSION IF NOT EXISTS citext")
+
     inspector = inspect(bind)
     if "products" in inspector.get_table_names() and "legacy_products" not in inspector.get_table_names():
         op.rename_table("products", "legacy_products")

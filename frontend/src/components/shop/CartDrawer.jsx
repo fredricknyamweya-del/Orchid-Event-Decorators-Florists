@@ -39,6 +39,7 @@ function CartDrawer() {
   const [cardMessage, setCardMessage] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [orderWhatsappUrl, setOrderWhatsappUrl] = useState("");
   const [orderReference, setOrderReference] = useState("");
   const [orderError, setOrderError] = useState("");
@@ -87,6 +88,7 @@ function CartDrawer() {
         delivery_area: deliveryArea,
         card_message: cardMessage.trim() || null,
         items: items.map(({ id, quantity }) => ({ id, quantity })),
+        marketing_opt_in: marketingOptIn,
       });
       const savedMessage = [
         createWhatsAppMessage(`I'd like to confirm order ${savedOrder.public_ref}:`),
@@ -208,6 +210,16 @@ function CartDrawer() {
                   value={cardMessage}
                 />
               </div>
+
+              <label className="mt-3 flex items-start gap-3 text-sm" htmlFor="cart-marketing-opt-in">
+                <input
+                  checked={marketingOptIn}
+                  id="cart-marketing-opt-in"
+                  onChange={(event) => setMarketingOptIn(event.target.checked)}
+                  type="checkbox"
+                />
+                <span>Send me occasional WhatsApp offers and updates.</span>
+              </label>
 
               <div aria-live="polite" className="cart-subtotal-row">
                 <span>Subtotal</span>

@@ -16,6 +16,8 @@ from app.core.config import ADMIN_EMAIL, SECRET_KEY
 from app.core.security import SESSION_COOKIE_MAX_AGE, decode_access_token
 from app.main import create_app
 from app.models.business import DeliveryArea
+from app.models.customers import Customer
+from app.models.notifications import NotificationOutbox
 from app.routers.products import detect_image_extension
 
 
@@ -174,6 +176,42 @@ def test_inquiry_is_saved_for_admin_follow_up(client, admin_headers):
     )
     assert updated.status_code == 200
     assert updated.get_json()["status"] == "contacted"
+
+
+def test_notification_consent_unsubscribe_and_admin_outbox(client, admin_headers):
+    inquiry = client.post(
+        "/api/inquiries",
+        json={
+            "name": "Consent Customer",
+            "phone": "0712345689",
+            "email": None,
+            "occasion": "Birthday",
+            "event_date": "2027-07-20",
+            "venue": "Westlands",
+            "preferences": "",
+            "details": "Please prepare birthday flowers.",
+            "marketing_opt_in": True,
+        },
+    )
+    assert inquiry.status_code == 201
+
+    with SessionLocal() as db:
+        customer = db.scalar(select(Customer).where(Customer.phone == "254712345689"))
+        assert customer.marketing_opt_in is True
+        assert customer.consent_at is not None
+        assert db.scalar(select(NotificationOutbox).where(NotificationOutbox.channel == "whatsapp")) is not None
+
+    unsubscribe = client.post("/api/notifications/unsubscribe", json={"phone": "0712345689", "source": "stop_reply"})
+    assert unsubscribe.status_code == 200
+
+    with SessionLocal() as db:
+        customer = db.scalar(select(Customer).where(Customer.phone == "254712345689"))
+        assert customer.marketing_opt_in is False
+        assert customer.unsubscribed_at is not None
+
+    listing = client.get("/api/notifications/admin", headers=admin_headers)
+    assert listing.status_code == 200
+    assert isinstance(listing.get_json(), list)
 
 
 def test_order_is_saved_with_server_calculated_prices(client, admin_headers):

@@ -8,6 +8,7 @@ from app.models.catalogue import Product
 from app.models.customers import Customer
 from app.models.orders import OrderRequest, OrderRequestItem
 from app.utils.phone import normalize_kenyan_phone
+from app.services.notification_service import enqueue_notification
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
 
@@ -37,6 +38,7 @@ def validate_order(body):
 	card_message = body.get("card_message")
 	delivery_address = body.get("delivery_address")
 	items = body.get("items")
+	marketing_opt_in = body.get("marketing_opt_in", False)
 
 	if not isinstance(name, str) or not 2 <= len(name.strip()) <= 100:
 		errors.append({"field": "name", "message": "Use 2-100 characters."})
@@ -53,6 +55,8 @@ def validate_order(body):
 		not isinstance(delivery_address, str) or len(delivery_address.strip()) > 300
 	):
 		errors.append({"field": "delivery_address", "message": "Use at most 300 characters."})
+	if not isinstance(marketing_opt_in, bool):
+		errors.append({"field": "marketing_opt_in", "message": "Marketing opt-in must be true or false."})
 	if not isinstance(items, list) or not 1 <= len(items) <= 20:
 		errors.append({"field": "items", "message": "Choose between 1 and 20 items."})
 	else:
@@ -84,6 +88,7 @@ def validate_order(body):
 		"card_message": card_message.strip() or None if isinstance(card_message, str) else None,
 		"delivery_address": delivery_address.strip() or None if isinstance(delivery_address, str) else None,
 		"items": normalized_items,
+		"marketing_opt_in": marketing_opt_in,
 	}, None
 
 
@@ -166,6 +171,15 @@ def submit_order():
 		else:
 			customer.full_name = order_data["name"]
 
+		now = datetime.now(UTC)
+		if order_data["marketing_opt_in"]:
+			customer.marketing_opt_in = True
+			customer.consent_at = now
+			customer.unsubscribed_at = None
+			customer.consent_source = "cart_checkout"
+		else:
+			customer.marketing_opt_in = False
+
 		subtotal = sum(
 			products_by_slug[item["id"]].base_price_kes * item["quantity"]
 			for item in order_data["items"]
@@ -182,6 +196,7 @@ def submit_order():
 		)
 		db.add(order)
 		db.flush()
+		public_ref = order.public_ref
 		items = []
 		for item in order_data["items"]:
 			product = products_by_slug[item["id"]]
@@ -195,6 +210,16 @@ def submit_order():
 			db.add(order_item)
 			items.append(order_item)
 		db.commit()
+
+		with SessionLocal() as alert_db:
+			enqueue_notification(
+				alert_db,
+				channel="whatsapp",
+				recipient=order_data["phone"],
+				body=f"Order {public_ref} received. We will confirm delivery and payment on WhatsApp.",
+				order_request_id=order.id,
+			)
+			alert_db.commit()
 		return jsonify({
 			"id": order.id,
 			"public_ref": order.public_ref,
@@ -244,4 +269,15 @@ def update_order_status(order_id: int):
 		items = db.scalars(
 			select(OrderRequestItem).where(OrderRequestItem.order_request_id == order.id)
 		).all()
+
+		if customer and customer.phone:
+			with SessionLocal() as alert_db:
+				enqueue_notification(
+					alert_db,
+					channel="whatsapp",
+					recipient=customer.phone,
+					body=f"Order {order.public_ref} status is now: {status}.",
+					order_request_id=order.id,
+				)
+				alert_db.commit()
 		return jsonify(order_dict(order, customer, delivery_area, items))

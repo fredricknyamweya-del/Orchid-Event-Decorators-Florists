@@ -36,7 +36,7 @@ def upgrade() -> None:
         CREATE OR REPLACE FUNCTION package_items_check() RETURNS trigger AS $$
         DECLARE kind text; count_items integer;
         BEGIN SELECT p.kind INTO kind FROM products p WHERE p.id = NEW.product_id;
-        IF kind IS DISTINCT FROM 'package' THEN RAISE EXCEPTION 'package_items require a package'; END;
+        IF kind IS DISTINCT FROM 'package' THEN RAISE EXCEPTION 'package_items require a package'; END IF;
         IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND NEW.product_id IS DISTINCT FROM OLD.product_id) THEN
           SELECT count(*) INTO count_items FROM package_items WHERE product_id = NEW.product_id;
           IF count_items >= 12 THEN RAISE EXCEPTION 'package has more than 12 items'; END IF;
@@ -46,7 +46,7 @@ def upgrade() -> None:
         """)
         op.execute("""
         CREATE OR REPLACE FUNCTION inquiry_media_check() RETURNS trigger AS $$
-        BEGIN IF NOT EXISTS (SELECT 1 FROM media_assets m WHERE m.id = NEW.media_asset_id AND m.origin = 'customer') THEN RAISE EXCEPTION 'inquiry media must be customer-origin'; END; RETURN NEW; END;
+        BEGIN IF NOT EXISTS (SELECT 1 FROM media_assets m WHERE m.id = NEW.media_asset_id AND m.origin = 'customer') THEN RAISE EXCEPTION 'inquiry media must be customer-origin'; END IF; RETURN NEW; END;
         $$ LANGUAGE plpgsql;
         """)
         op.execute("""

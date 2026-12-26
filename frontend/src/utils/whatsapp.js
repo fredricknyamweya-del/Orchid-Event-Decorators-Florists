@@ -1,7 +1,7 @@
 import { business } from "../data/business.js";
 
-export function buildWhatsAppUrl(message) {
-  const phoneNumber = business.whatsappNumber?.replace(/\D/g, "");
+export function buildWhatsAppUrl(message, targetNumber) {
+  const phoneNumber = (targetNumber || business.whatsappNumber)?.replace(/\D/g, "");
 
   if (!phoneNumber) {
     throw new Error(

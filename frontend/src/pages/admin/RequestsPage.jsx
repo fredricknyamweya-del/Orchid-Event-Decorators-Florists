@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, DEMO_AUTH_ENABLED } from "../../api.js";
 import { formatCurrency } from "../../utils/currency.js";
+import { buildWhatsAppUrl } from "../../utils/whatsapp.js";
+import { createWhatsAppMessage } from "../../data/business.js";
 
 const inquiryNextStatus = {
   new: ["contacted", "closed"],
@@ -122,7 +124,7 @@ function RequestsPage() {
               <tbody>
                 {inquiries.map((inquiry) => (
                   <tr key={inquiry.id}>
-                    <td><strong>{inquiry.name}</strong><small className="admin-review-date">{inquiry.phone}</small>{inquiry.email && <small className="admin-review-date">{inquiry.email}</small>}</td>
+                    <td><strong>{inquiry.name}</strong><small className="admin-review-date">{inquiry.phone}</small>{inquiry.email && <small className="admin-review-date">{inquiry.email}</small>}{inquiry.phone && <a className="admin-review-date" href={buildWhatsAppUrl(createWhatsAppMessage(`Following up on your ${inquiry.occasion} inquiry.`), inquiry.phone)} rel="noopener noreferrer" target="_blank">Reply on WhatsApp</a>}</td>
                     <td>{inquiry.occasion}<small className="admin-review-date">{inquiry.event_date || "Date not set"}</small></td>
                     <td className="admin-request-copy"><strong>{inquiry.venue}</strong><br />{inquiry.details}{inquiry.preferences && <small className="admin-review-date">{inquiry.preferences}</small>}</td>
                     <td><span className={`admin-review-status status-${inquiry.status === "closed" ? "approved" : "pending"}`}>{statusNames[inquiry.status]}</span></td>

@@ -15,12 +15,15 @@ class Customer(Base, TimestampMixin):
     email: Mapped[str | None] = mapped_column(CITEXT(), nullable=True)
     marketing_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     consent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    unsubscribed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    consent_source: Mapped[str | None] = mapped_column(Text, nullable=True)
     anonymized_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     __table_args__ = (
         UniqueConstraint("phone", name="uq_customers_phone"),
         CheckConstraint("length(full_name) BETWEEN 2 AND 100", name="name"),
         CheckConstraint("anonymized_at IS NOT NULL OR (phone IS NOT NULL AND length(phone) = 12 AND substr(phone, 1, 3) = '254')", name="phone"),
         CheckConstraint("NOT marketing_opt_in OR consent_at IS NOT NULL", name="consent"),
+        CheckConstraint("consent_source IS NULL OR length(consent_source) <= 100", name="consent_source"),
     )
 
 

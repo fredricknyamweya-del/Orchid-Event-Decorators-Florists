@@ -39,6 +39,7 @@ from app.routers.inquiries import inquiries_bp
 from app.routers.orders import orders_bp
 from app.routers.products import products_bp
 from app.routers.reviews import reviews_bp
+from app.routers.notifications import notifications_bp
 
 HTTP_ERROR_CODES = {
     400: ("validation_error", "The request could not be processed."),
@@ -693,6 +694,7 @@ def create_app() -> Flask:
     app.register_blueprint(orders_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(reviews_bp)
+    app.register_blueprint(notifications_bp)
 
     return app
 
