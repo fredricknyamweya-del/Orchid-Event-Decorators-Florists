@@ -14,12 +14,12 @@ boto3 = ">=1.35,<2"
 pyjwt = ">=2.9"
 bcrypt = ">=4.2,<5"
 httpx = ">=0.27"
-python-dotenv = ">=1.0"
 slowapi = ">=0.1.9"
 aiosmtplib = ">=3.0"
 tzdata = "*"
 flask-compress = "*"
 pillow = "*"
+python-dotenv = "*"
 
 [dev-packages]
 pytest = ">=8.3"
