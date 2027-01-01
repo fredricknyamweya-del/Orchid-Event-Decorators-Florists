@@ -99,6 +99,7 @@ function ProductsPage() {
   }
 
   async function handleImageUpload(event) {
+    window.dispatchEvent(new CustomEvent("orchid-admin-file-picker", { detail: { open: false } }));
     if (previewOnly || saving || deletingId) return;
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -231,7 +232,11 @@ function ProductsPage() {
             <form className="admin-product-form" onSubmit={handleSave}>
               <div className="admin-image-upload">
                 {editingProduct.image ? <img alt={`${editingProduct.name || "Product"} preview`} width="800" height="1000" loading="lazy" decoding="async" src={productImageUrl(editingProduct.image)} /> : <div className="admin-image-placeholder"><span aria-hidden="true">✿</span><small>Product image preview</small></div>}
-                <div><strong>Product photograph</strong><small>JPEG, PNG, WebP or GIF · max 5 MB</small><button className="admin-upload-button" disabled={previewOnly || uploading || saving || Boolean(deletingId)} onClick={() => fileInput.current?.click()} type="button">{uploading ? "Uploading..." : "Choose an image"}</button><input accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Upload product image" className="sr-only" disabled={previewOnly || uploading || saving || Boolean(deletingId)} onChange={handleImageUpload} ref={fileInput} type="file" />{fieldErrors.image && <small className="admin-field-error" role="alert">{fieldErrors.image}</small>}</div>
+                <div><strong>Product photograph</strong><small>JPEG, PNG, WebP or GIF · max 5 MB</small><button className="admin-upload-button" disabled={previewOnly || uploading || saving || Boolean(deletingId)} onClick={() => {
+                  if (!fileInput.current) return;
+                  window.dispatchEvent(new CustomEvent("orchid-admin-file-picker", { detail: { open: true } }));
+                  fileInput.current.click();
+                }} type="button">{uploading ? "Uploading..." : "Choose an image"}</button><input accept="image/jpeg,image/png,image/webp,image/gif" aria-label="Upload product image" className="sr-only" disabled={previewOnly || uploading || saving || Boolean(deletingId)} onCancel={() => window.dispatchEvent(new CustomEvent("orchid-admin-file-picker", { detail: { open: false } }))} onChange={handleImageUpload} ref={fileInput} type="file" />{fieldErrors.image && <small className="admin-field-error" role="alert">{fieldErrors.image}</small>}</div>
               </div>
               <label htmlFor="product-name">Product name<input aria-describedby={fieldErrors.name ? "product-name-error" : undefined} aria-invalid={Boolean(fieldErrors.name || fieldErrors.id)} autoFocus id="product-name" maxLength="120" onChange={(event) => setEditingProduct({ ...editingProduct, name: event.target.value, id: editingExisting ? editingProduct.id : slugify(event.target.value) })} placeholder="e.g. Garden Rose Bouquet" required value={editingProduct.name} />{fieldErrors.id && <small className="admin-field-error" role="alert">{fieldErrors.id}</small>}{fieldErrors.name && <small className="admin-field-error" id="product-name-error" role="alert">{fieldErrors.name}</small>}</label>
               <div className="admin-form-columns">

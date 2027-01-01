@@ -57,6 +57,7 @@ const trackedSections = [
 
 const ADMIN_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const ADMIN_SESSION_REFRESH_MS = 5 * 60 * 1000;
+const ADMIN_FILE_PICKER_EVENT = "orchid-admin-file-picker";
 
 function Storefront() {
   const activeSection = useActiveSection(trackedSections);
@@ -134,6 +135,7 @@ function AdminArea({ requireLogin = false }) {
     let lastSessionRefreshAt = lastActivityAt;
     let idleTimeout;
     let expired = false;
+    let filePickerOpen = false;
 
     function expireSession() {
       if (expired) return;
@@ -152,6 +154,7 @@ function AdminArea({ requireLogin = false }) {
     }
 
     function recordActivity() {
+      if (filePickerOpen) return;
       const now = Date.now();
       if (now - lastActivityAt >= ADMIN_IDLE_TIMEOUT_MS) {
         expireSession();
@@ -167,11 +170,32 @@ function AdminArea({ requireLogin = false }) {
       }
     }
 
+    function handleFilePicker(event) {
+      if (event.detail?.open) {
+        filePickerOpen = true;
+        window.clearTimeout(idleTimeout);
+        return;
+      }
+      if (!filePickerOpen) return;
+      filePickerOpen = false;
+      lastActivityAt = Date.now();
+      scheduleIdleTimeout();
+    }
+
+    function resumeAfterFilePicker() {
+      if (!filePickerOpen) return;
+      filePickerOpen = false;
+      lastActivityAt = Date.now();
+      scheduleIdleTimeout();
+    }
+
     const activityEvents = ["pointerdown", "keydown", "mousemove", "scroll", "touchstart"];
     activityEvents.forEach((eventName) => {
       window.addEventListener(eventName, recordActivity, { passive: true });
     });
+    window.addEventListener(ADMIN_FILE_PICKER_EVENT, handleFilePicker);
     document.addEventListener("visibilitychange", recordActivity);
+    window.addEventListener("focus", resumeAfterFilePicker);
     window.addEventListener("focus", recordActivity);
     scheduleIdleTimeout();
 
@@ -180,7 +204,9 @@ function AdminArea({ requireLogin = false }) {
       activityEvents.forEach((eventName) => {
         window.removeEventListener(eventName, recordActivity);
       });
+      window.removeEventListener(ADMIN_FILE_PICKER_EVENT, handleFilePicker);
       document.removeEventListener("visibilitychange", recordActivity);
+      window.removeEventListener("focus", resumeAfterFilePicker);
       window.removeEventListener("focus", recordActivity);
     };
   }, [authenticated, navigate]);
