@@ -362,7 +362,7 @@ def create_app() -> Flask:
         app.logger.exception("Unhandled server error")
         return error_response(500, "server_error", "An unexpected server error occurred.")
 
-    upload_directory = Path(UPLOAD_DIR)
+    upload_directory = Path(UPLOAD_DIR).resolve()
     upload_directory.mkdir(parents=True, exist_ok=True)
 
     @app.get("/uploads/<path:filename>")

@@ -8,6 +8,7 @@ const API_BASE_URL = (
 let csrfToken = null;
 const DEMO_AUTH_ENABLED = import.meta.env.DEV && import.meta.env.VITE_DEMO_AUTH === "true";
 const REQUEST_TIMEOUT_MS = 15000;
+const IMAGE_UPLOAD_TIMEOUT_MS = 120000;
 const SESSION_EXPIRED_EVENT = "orchid-admin-session-expired";
 
 /** @typedef {{field: string, message: string}} FieldError */
@@ -99,7 +100,7 @@ function fieldErrors(body) {
  * @returns {Promise<any>}
  */
 async function request(path, options = {}) {
-  const { admin = false, signal: externalSignal, ...fetchOptions } = options;
+  const { admin = false, signal: externalSignal, timeoutMs = REQUEST_TIMEOUT_MS, ...fetchOptions } = options;
   const url = requestUrl(path);
   const headers = new Headers(fetchOptions.headers || {});
   const method = String(fetchOptions.method || "GET").toUpperCase();
@@ -114,7 +115,7 @@ async function request(path, options = {}) {
   const abortFromExternalSignal = () => controller.abort(externalSignal?.reason);
   if (externalSignal?.aborted) controller.abort(externalSignal.reason);
   externalSignal?.addEventListener("abort", abortFromExternalSignal, { once: true });
-  const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
 
   let response;
   const attempts = fetchOptions.method && String(fetchOptions.method).toUpperCase() !== "GET" ? 1 : 2;
@@ -362,7 +363,12 @@ export const api = {
     if (config.provider !== "s3") {
       const body = new FormData();
       body.append("image", file);
-      return request("/api/products/images", { method: "POST", admin: true, body });
+      return request("/api/products/images", {
+        method: "POST",
+        admin: true,
+        body,
+        timeoutMs: IMAGE_UPLOAD_TIMEOUT_MS,
+      });
     }
 
     const extension = file.name.split(".").pop()?.toLowerCase();
